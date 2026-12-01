@@ -123,7 +123,7 @@ input:focus,select:focus{border-color:var(--accent);}
 #printSheet .pr .bx{display:inline-block;width:calc(4.6mm*var(--s));height:calc(4.6mm*var(--s));border:.4mm solid #000;text-align:center;line-height:calc(4.2mm*var(--s));font-size:calc(10pt*var(--s));font-weight:700;}
 #printSheet .pr .c{text-align:right;font-weight:700;font-size:1.08em;}
 @media print{
- @page{size:A4 portrait;margin:12mm 22mm 12mm 22mm;}
+ @page{size:A4 portrait;margin:18mm 22mm 18mm 22mm;}
  html,body{background:#fff !important;color:#000 !important;padding:0 !important;margin:0 !important;}
  .wrap,.overlay,.toast{display:none !important;}
  #printSheet{display:block !important;}
@@ -374,7 +374,7 @@ function doPrint(){
 window.addEventListener('beforeprint',renderPrintSheet);
 function buildPdf(){
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const PW=210,PH=297,ML=22,MT=14,MB=12,RIGHT=PW-ML,GAP=8,BOTTOM=PH-MB;
+  const PW=210,PH=297,ML=22,MT=18,MB=18,RIGHT=PW-ML,GAP=8,BOTTOM=PH-MB;
   const secs=sheetModel(),fields=headFields(),title=sheetTitle(),today=todayStr();
   doc.setTextColor(0,0,0);doc.setDrawColor(0,0,0);
   const txt=(t,x,y,size,bold,o,italic)=>{doc.setFont('helvetica',bold?'bold':(italic?'italic':'normal'));doc.setFontSize(size);doc.text(String(t),x,y,o);};
@@ -452,7 +452,7 @@ function buildPdf(){
   for(let k=0;k<=15&&!pick;k++)if(flow(3,1-k*.04,false))pick=[3,1-k*.04];
   if(!pick)pick=[3,.4];
   flow(pick[0],pick[1],true);
-  const n=doc.getNumberOfPages();if(n>1)for(let p=1;p<=n;p++){doc.setPage(p);txt(p+'/'+n,RIGHT-6,PH-6,8,false,{align:'right'});}
+  const n=doc.getNumberOfPages();if(n>1)for(let p=1;p<=n;p++){doc.setPage(p);txt(p+'/'+n,RIGHT-6,PH-9,8,false,{align:'right'});}
   return doc;
 }
 function pdfFileName(){const s=$('fStand').value.trim();const base=s?'MATERIAL MONTAJE '+s:($('projName').value.trim()||'MATERIAL MONTAJE');return base.replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)+'.pdf';}
