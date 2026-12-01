@@ -101,6 +101,13 @@ input:focus,select:focus{border-color:var(--accent);}
 .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-20px);background:#1b8f4f;color:#fff;padding:14px 22px;border-radius:8px;font-size:14px;font-weight:600;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:2000;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 .toast.error{background:#c0392b;}
+#lbx{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:50;display:none;flex-direction:column;}
+#lbx.on{display:flex;}
+#lbx .im{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;}
+#lbx img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;}
+#lbx img.z{max-width:none;max-height:none;width:auto;cursor:zoom-out;}
+#lbx .bar{display:flex;gap:8px;justify-content:center;align-items:center;padding:12px;color:#fff;font-size:13px;}
+#lbx .bar button{background:#28282a;color:#f5c518;border:1px solid #f5c518;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer;}
 #fotosBox h2 b{color:var(--accent);}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0;}
 .fth{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#232325;}
@@ -112,7 +119,7 @@ input:focus,select:focus{border-color:var(--accent);}
 .ftxt{flex:1 1 240px;font-size:12px;line-height:1.55;color:var(--muted);}
 .ftxt b{color:var(--ink);}
 @media(max-width:600px){#projName{min-width:0;width:100%;font-size:17px;}.fld input{width:100%;}.fld{flex:1 1 140px;}}
-#printSheet{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;--s:1;box-sizing:border-box;padding:18mm 22mm;}
+#printSheet{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;--s:1;box-sizing:border-box;padding:12mm 15mm;}
 #printSheet.measure{display:block;position:fixed;left:-10000px;top:0;width:210mm;visibility:hidden;}
 #printSheet .ps-qr{display:flex;gap:6mm;align-items:center;margin-top:auto;padding-top:4mm;border-top:.5mm solid #000;break-inside:avoid;}
 #printSheet .ps-qr svg{width:26mm;height:26mm;flex:none;}
@@ -130,6 +137,7 @@ input:focus,select:focus{border-color:var(--accent);}
 #printSheet .ps-sec{margin-bottom:calc(6mm*var(--s));}
 #printSheet .ps-h{font-size:calc(13pt*var(--s));font-weight:700;letter-spacing:.05em;border-bottom:.6mm solid #000;padding-bottom:1mm;margin:0 0 .5mm;break-after:avoid;}
 #printSheet .pg{font-size:calc(9.5pt*var(--s));font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:calc(2mm*var(--s)) 1mm 0;break-after:avoid;}
+#printSheet .keep{break-inside:avoid;}
 #printSheet .pr{display:grid;grid-template-columns:7mm 18mm 1fr 50mm;gap:0 3mm;align-items:center;font-size:calc(11pt*var(--s));padding:calc(1.6mm*var(--s)) 1mm;border-bottom:.25mm solid #000;break-inside:avoid;}
 #printSheet.c2 .pr{grid-template-columns:7mm 15mm 1fr;}
 #printSheet.c3 .pr{grid-template-columns:6mm 13mm 1fr;gap:0 2mm;}
@@ -175,6 +183,7 @@ input:focus,select:focus{border-color:var(--accent);}
  <div class="tabs" id="tabs"></div>
  <div id="cats"></div>
  <div class="panel" id="fotosBox"></div>
+ <div id="lbx"><div class="im" id="lbxIm"></div><div class="bar"><button onclick="lbxGo(-1)">‹</button><span id="lbxCt"></span><button onclick="lbxGo(1)">›</button><button onclick="lbxClose()">Cerrar</button></div></div>
  <div class="actions">
   <button class="smallbtn btn-primary" onclick="doPrint()">🖨 Imprimir</button>
   <button class="smallbtn wa" onclick="shareWhatsApp()">📲 Compartir por WhatsApp (PDF)</button>
@@ -383,12 +392,18 @@ function renderFotos(err,msg){
   h+='<div class="frow"><div class="ftxt">Sube fotos del stand (plano, accesos, referencias). En la hoja saldrá un <b>código QR</b> abajo a la izquierda: quien lo escanee con el móvil ve las fotos. <b>Solo se accede con el QR o su enlace.</b> Se reducen solas a unos 1600 px para que pesen poco.</div>';
   if(hasQR()){const q=qrSvg(fotosLink(),1);h+='<div class="fqr" title="Vista previa del QR">'+q.svg+'</div>';}
   h+='</div>';
-  if(fotos.length)h+='<div class="fgrid">'+fotos.map(f=>'<div class="fth"><img loading="lazy" src="'+esc(f.u)+'" alt=""><button onclick="delFoto(\''+esc(f.n)+'\')">Quitar</button></div>').join('')+'</div>';
+  if(fotos.length)h+='<div class="fgrid">'+fotos.map((f,i)=>'<div class="fth"><img loading="lazy" src="'+esc(f.u)+'" alt="" style="cursor:zoom-in" onclick="lbxOpen('+i+')"><button onclick="delFoto(\''+esc(f.n)+'\')">Quitar</button></div>').join('')+'</div>';
   h+='<div class="row" style="margin-top:8px"><label class="smallbtn btn-primary" style="cursor:pointer'+(fotoBusy||fotoN>=FOTOS_MAX?';opacity:.5;pointer-events:none':'')+'">📷 Añadir fotos<input type="file" accept="image/*" multiple style="display:none" onchange="addFotos(this.files);this.value=\'\'"></label>'
     +(hasQR()?'<button class="smallbtn" onclick="copyFotosLink()">🔗 Copiar enlace</button>':'')
     +'<span class="status" style="'+(err?'color:var(--bad)':'')+'">'+esc(err||msg||'')+'</span></div>';
   box.innerHTML=h;
 }
+let lbxI=0;
+function lbxShow(){const im=$('lbxIm');im.innerHTML='';const g=document.createElement('img');g.src=fotos[lbxI].u;g.onclick=()=>g.classList.toggle('z');im.appendChild(g);$('lbxCt').textContent=(lbxI+1)+' / '+fotos.length+' · toca la foto para ampliar';}
+function lbxOpen(i){lbxI=i;lbxShow();$('lbx').classList.add('on');}
+function lbxGo(d){if(!fotos.length)return;lbxI=(lbxI+d+fotos.length)%fotos.length;lbxShow();}
+function lbxClose(){$('lbx').classList.remove('on');}
+document.addEventListener('keydown',e=>{if(!$('lbx').classList.contains('on'))return;if(e.key==='Escape')lbxClose();if(e.key==='ArrowLeft')lbxGo(-1);if(e.key==='ArrowRight')lbxGo(1);});
 function copyFotosLink(){const u=fotosLink();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>showToast('✓ Enlace copiado')).catch(()=>prompt('Copia el enlace:',u));}
 
 // ===================== HOJA / IMPRESIÓN / PDF =====================
@@ -425,10 +440,11 @@ function renderPrintSheet(){
   headFields().forEach(f=>{const s=mk('span');s.appendChild(mk('i',null,f.label+':'));s.appendChild(mk('b',null,f.value));left.appendChild(s);});
   sub.appendChild(left);const dt=mk('div');dt.appendChild(mk('i',null,'Fecha: '));dt.appendChild(mk('b',null,todayStr()));sub.appendChild(dt);root.appendChild(sub);
   const body=mk('div','pbody');
-  sheetModel().forEach(s=>{const sec=mk('div','ps-sec');sec.appendChild(mk('div','ps-h',s.name.toUpperCase()));
+  sheetModel().forEach(s=>{const sec=mk('div','ps-sec');let pend=[mk('div','ps-h',s.name.toUpperCase())];
     let lg=null;
-    s.lines.forEach(l=>{if(l.grp&&l.grp!==lg)sec.appendChild(mk('div','pg',l.grp));lg=l.grp;
-      const r=mk('div','pr');r.appendChild(mk('span','bx',l.ok?'✓':''));r.appendChild(mk('span','c',l.q));r.appendChild(mk('span','t',l.t));if(l.loc)r.appendChild(mk('span','l',l.loc));sec.appendChild(r);});
+    s.lines.forEach(l=>{if(l.grp&&l.grp!==lg)pend.push(mk('div','pg',l.grp));lg=l.grp;
+      const r=mk('div','pr');r.appendChild(mk('span','bx',l.ok?'✓':''));r.appendChild(mk('span','c',l.q));r.appendChild(mk('span','t',l.t));if(l.loc)r.appendChild(mk('span','l',l.loc));
+      if(pend.length){const k=mk('div','keep');pend.forEach(e=>k.appendChild(e));k.appendChild(r);sec.appendChild(k);pend=[];}else sec.appendChild(r);});
     body.appendChild(sec);});
   root.appendChild(body);
   if(hasQR()){const f=mk('div','ps-qr');const q=qrSvg(fotosLink(),2);f.innerHTML=q.svg;
@@ -457,7 +473,7 @@ function doPrint(){
 window.addEventListener('beforeprint',renderPrintSheet);
 function buildPdf(){
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const PW=210,PH=297,ML=22,MT=18,MB=18,RIGHT=PW-ML,GAP=8,QRH=hasQR()?36:0,BOTTOM=PH-MB-QRH;
+  const PW=210,PH=297,ML=15,MT=12,MB=12,RIGHT=PW-ML,GAP=8,QRH=hasQR()?36:0,BOTTOM=PH-MB-QRH;
   const secs=sheetModel(),fields=headFields(),title=sheetTitle(),today=todayStr();
   doc.setTextColor(0,0,0);doc.setDrawColor(0,0,0);
   const txt=(t,x,y,size,bold,o,italic)=>{doc.setFont('helvetica',bold?'bold':(italic?'italic':'normal'));doc.setFontSize(size);doc.text(String(t),x,y,o);};
@@ -497,7 +513,7 @@ function buildPdf(){
     const f=11*s,lh=f*0.43,pad=3.2*s,bs=Math.max(3.4,4.6*s);
     const place=h=>{if(y+h>BOTTOM){if(col+1<cols){col++;y=yTop;}else if(draw){doc.addPage();header(false);col=0;y=yTop;}else ok=false;}};
     secs.forEach(sec=>{
-      const firstH=9*s+ (sec.lines[0]?lh+pad:0);
+      const firstH=9*s+(sec.lines[0]&&sec.lines[0].grp?6.5*s:0)+(sec.lines[0]?lh+pad:0);
       place(firstH+6*s);
       const xl=x0();
       if(draw){txt(sec.name.toUpperCase(),xl,y+5*s+1,12.5*s,true);doc.setLineWidth(.6);doc.line(xl,y+7*s+1,xl+colW,y+7*s+1);}
