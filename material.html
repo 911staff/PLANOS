@@ -102,8 +102,8 @@ input:focus,select:focus{border-color:var(--accent);}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 .toast.error{background:#c0392b;}
 @media(max-width:600px){#projName{min-width:0;width:100%;font-size:17px;}.fld input{width:100%;}.fld{flex:1 1 140px;}}
-#printSheet{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;--s:1;}
-#printSheet.measure{display:block;position:fixed;left:-10000px;top:0;width:166mm;visibility:hidden;}
+#printSheet{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;--s:1;box-sizing:border-box;padding:18mm 22mm;}
+#printSheet.measure{display:block;position:fixed;left:-10000px;top:0;width:210mm;visibility:hidden;}
 #printSheet .ps-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;padding:0 6mm 0 0;}
 #printSheet .ps-title{min-width:0;overflow-wrap:anywhere;font-size:20pt;font-weight:700;margin:1mm 0 0;}
 #printSheet .ps-head img{height:12mm;width:auto;flex:none;}
@@ -123,10 +123,10 @@ input:focus,select:focus{border-color:var(--accent);}
 #printSheet .pr .bx{display:inline-block;width:calc(4.6mm*var(--s));height:calc(4.6mm*var(--s));border:.4mm solid #000;text-align:center;line-height:calc(4.2mm*var(--s));font-size:calc(10pt*var(--s));font-weight:700;}
 #printSheet .pr .c{text-align:right;font-weight:700;font-size:1.08em;}
 @media print{
- @page{size:A4 portrait;margin:18mm 22mm 18mm 22mm;}
+ @page{size:A4 portrait;margin:0;}
  html,body{background:#fff !important;color:#000 !important;padding:0 !important;margin:0 !important;}
  .wrap,.overlay,.toast{display:none !important;}
- #printSheet{display:block !important;}
+ #printSheet{display:block !important;width:210mm;}
  #printSheet .pbody{column-fill:balance;}
 }
 </style>
