@@ -74,6 +74,9 @@ input:focus,select:focus{border-color:var(--accent);}
 .ln .ib.x:hover{color:var(--bad);border-color:var(--bad);}
 .ln a.lk{font-size:11px;color:var(--accent);text-decoration:none;border:1px solid var(--accent);border-radius:5px;padding:5px 7px;}
 .ln .auto{font-size:10px;color:var(--accent);border:1px dashed var(--accent);border-radius:4px;padding:2px 5px;}
+.rem{margin-top:12px;padding-top:8px;border-top:1px dashed var(--line);}
+.rem h3{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;font-weight:400;}
+.rem .chip{opacity:.75;border-style:dashed;}
 .empty{color:var(--muted);font-size:12px;padding:4px 0;}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
 .overlay{position:fixed;inset:0;background:rgba(10,10,10,.78);display:flex;align-items:center;justify-content:center;z-index:1000;}
@@ -220,6 +223,7 @@ const optVals=(op,o)=>typeof op.vals==='function'?op.vals(o):op.vals;
 const MOQ_ITEM=ITEM['moq_moqueta'],FLEJE=ITEM['moq_fleje'],CINTA=ITEM['moq_cinta'];
 
 // ===================== ESTADO =====================
+const live=()=>lines.filter(l=>!l.rm);
 let lines=[];let activeTab='alu';let nextId=1;
 const lid=()=>'l'+(nextId++)+Math.random().toString(36).slice(2,5);
 function defOpts(it){const o={};itemOpts(it).forEach(op=>{if(op.type==='chk')o[op.k]=false;else o[op.k]=op.blank?'':optVals(op,o)[0];});return o;}
@@ -231,20 +235,20 @@ function applyState(str){
   lines=(Array.isArray(s.lines)?s.lines:[]).filter(l=>ITEM[l.item]);
   syncMoqueta();renderAll();
 }
-const hasMoq=()=>lines.some(l=>l.item===MOQ_ITEM.id);
+const hasMoq=()=>live().some(l=>l.item===MOQ_ITEM.id);
 // Si hay moqueta, siempre van fleje y cinta. Sin moqueta, desaparecen los añadidos automáticamente.
 function syncMoqueta(){
   if(hasMoq()){
-    [FLEJE,CINTA].forEach(it=>{ if(!lines.some(l=>l.item===it.id)) lines.push({id:lid(),item:it.id,q:it.measure?'':1,o:defOpts(it),loc:'',auto:true}); });
+    [FLEJE,CINTA].forEach(it=>{ if(!live().some(l=>l.item===it.id)) lines.push({id:lid(),item:it.id,q:it.measure?'':1,o:defOpts(it),loc:'',auto:true}); });
   } else lines=lines.filter(l=>!(l.auto&&(l.item===FLEJE.id||l.item===CINTA.id)));
 }
 function addItem(id){
   const it=ITEM[id];const d=defOpts(it);
   if(!it.measure){
-    const ex=lines.find(l=>l.item===id&&!l.loc&&JSON.stringify(l.o)===JSON.stringify(d));
+    const ex=live().find(l=>l.item===id&&!l.loc&&JSON.stringify(l.o)===JSON.stringify(d));
     if(ex){ex.q=(+ex.q||0)+1;afterChange(it.cat);return;}
   } else if(it.auto){ // fleje/cinta se gestionan solos; solo se suma una línea si ya existe
-    const ex=lines.find(l=>l.item===id); if(ex){ if(!it.measure)ex.q=(+ex.q||0)+1; afterChange(it.cat); return; }
+    const ex=live().find(l=>l.item===id); if(ex){ if(!it.measure)ex.q=(+ex.q||0)+1; afterChange(it.cat); return; }
   }
   lines.push({id:lid(),item:id,q:it.measure?'':1,o:d,loc:'',auto:false});
   afterChange(it.cat,it.measure);
@@ -263,7 +267,9 @@ function setOpt(id,k,v){const l=L(id);l.o[k]=v;
 function setOk(id,v){L(id).ok=!!v;const row=document.querySelector('[data-l="'+id+'"]');if(row)row.classList.toggle('okd',!!v);onChange();}
 function setLoc(id,v){L(id).loc=v;onChange();}
 function dupLine(id){const l=L(id),i=lines.indexOf(l);lines.splice(i+1,0,{id:lid(),item:l.item,q:l.q,o:Object.assign({},l.o),loc:'',auto:false,ok:false});afterChange(ITEM[l.item].cat);}
-function delLine(id){const l=L(id);lines=lines.filter(x=>x.id!==id);afterChange(ITEM[l.item].cat);}
+// Quitar no borra: la línea pasa a «Quitados» y se puede restaurar (con sus opciones y cantidad) cuando quieras.
+function delLine(id){const l=L(id);l.rm=true;afterChange(ITEM[l.item].cat);}
+function restoreLine(id){const l=L(id);l.rm=false;afterChange(ITEM[l.item].cat);}
 
 // ===================== PANTALLA =====================
 function lineHtml(l){
@@ -288,18 +294,20 @@ function lineHtml(l){
   return h+'</div>';
 }
 function catHtml(c){
-  const mine=lines.filter(l=>ITEM[l.item].cat===c.id);
+  const mine=live().filter(l=>ITEM[l.item].cat===c.id);
+  const gone=lines.filter(l=>l.rm&&ITEM[l.item].cat===c.id&&!l.auto);
   const cnt={};mine.forEach(l=>{cnt[l.item]=(cnt[l.item]||0)+(ITEM[l.item].measure?1:(+l.q||0));});
   let h='<div class="panel" id="cat_'+c.id+'" '+(c.id===activeTab?'':'style="display:none"')+'><h2>'+esc(c.name)+'<b>'+mine.length+' línea'+(mine.length===1?'':'s')+'</b></h2>';
   c.groups.forEach(g=>{
     if(g.title)h+='<div class="grp">'+esc(g.title)+'</div>';
     h+='<div class="chips">'+g.items.map(it=>'<button class="chip'+(cnt[it.id]?' has':'')+'" onclick="addItem(\''+it.id+'\')">'+esc(it.name)+(cnt[it.id]&&!it.measure?'<span class="bd">'+cnt[it.id]+'</span>':'')+'</button>').join('')+'</div>';
   });
-  h+='<div class="lines"><h3>Añadido</h3>'+(mine.length?mine.map(lineHtml).join(''):'<div class="empty">Nada todavía. Toca un material de arriba.</div>')+'</div></div>';
+  h+='<div class="lines"><h3>Añadido</h3>'+(mine.length?mine.map(lineHtml).join(''):'<div class="empty">Nada todavía. Toca un material de arriba.</div>')+'</div>'
+    +(gone.length?'<div class="rem"><h3>Quitados · toca para restaurar</h3>'+gone.map(l=>'<button class="chip" onclick="restoreLine(\''+l.id+'\')">↩ '+esc((ITEM[l.item].measure&&l.q?numTxt(l.q)+' '+ITEM[l.item].measure.unit:(l.q||''))+' · '+lineText(l))+'</button>').join('')+'</div>':'')+'</div>';
   return h;
 }
 function renderAll(){
-  $('tabs').innerHTML=CATS.map(c=>{const n=lines.filter(l=>ITEM[l.item].cat===c.id).length;return '<button class="tab'+(c.id===activeTab?' on':'')+'" onclick="setTab(\''+c.id+'\')">'+esc(c.name)+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');
+  $('tabs').innerHTML=CATS.map(c=>{const n=live().filter(l=>ITEM[l.item].cat===c.id).length;return '<button class="tab'+(c.id===activeTab?' on':'')+'" onclick="setTab(\''+c.id+'\')">'+esc(c.name)+(n?'<i>'+n+'</i>':'')+'</button>';}).join('');
   $('cats').innerHTML=CATS.map(catHtml).join('');
 }
 function setTab(id){activeTab=id;renderAll();}
@@ -320,13 +328,13 @@ function sheetModel(){
   const secs=[];
   CATS.forEach(c=>{
     const idx=it=>c.groups.flatMap(g=>g.items).indexOf(it);
-    const ls=lines.map((l,i)=>({l,i})).filter(x=>ITEM[x.l.item].cat===c.id&&validLine(x.l))
+    const ls=lines.map((l,i)=>({l,i})).filter(x=>!x.l.rm&&ITEM[x.l.item].cat===c.id&&validLine(x.l))
       .sort((a,b)=>idx(ITEM[a.l.item])-idx(ITEM[b.l.item])||a.i-b.i).map(x=>({q:lineQty(x.l),t:lineText(x.l),loc:locOff(ITEM[x.l.item])?'':(x.l.loc||'').trim(),ok:!!x.l.ok,grp:ITEM[x.l.item].grp}));
     if(ls.length)secs.push({name:c.name,lines:ls});
   });
   return secs;
 }
-const skipped=()=>lines.filter(l=>!validLine(l)).length;
+const skipped=()=>live().filter(l=>!validLine(l)).length;
 function hasData(){return sheetModel().length>0;}
 function renderPrintSheet(){
   const root=$('printSheet');root.innerHTML='';
@@ -362,7 +370,7 @@ function fitPrintSheet(root,body){
 function missingRequired(){
   syncMoqueta();
   if(hasMoq()){
-    const bad=[FLEJE,CINTA].filter(it=>{const l=lines.find(x=>x.item===it.id);return !l||!validLine(l);});
+    const bad=[FLEJE,CINTA].filter(it=>{const l=live().find(x=>x.item===it.id);return !l||!validLine(l);});
     if(bad.length){activeTab='moq';renderAll();showToast('Con moqueta son obligatorios fleje y cinta: indica '+bad.map(b=>b.name.toLowerCase()).join(' y ')+'.',true);return true;}
   }
   return false;
