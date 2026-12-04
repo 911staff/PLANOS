@@ -353,7 +353,7 @@ async function fotosApi(a,extra){
   const j=await r.json();if(!r.ok||j.error)throw new Error(j.error==='max'?'Máximo '+FOTOS_MAX+' fotos por proyecto.':(j.error||'Error'));return j;
 }
 async function loadFotos(){
-  try{const j=await fotosApi('list');fotos=j.files||[];fotoN=fotos.length;renderFotos();onChange();}catch(e){renderFotos(e.message);}
+  try{const j=await fotosApi('list');fotos=j.files||[];fotoN=fotos.length;renderFotos();onChange();syncPeer();}catch(e){renderFotos(e.message);}
 }
 async function canvasToB64(c,q0){
   let q=q0||.82,blob=null;
@@ -408,13 +408,13 @@ async function addFotos(fileList){
       }else{renderFotos(null,'Subiendo '+(done+1)+'…');await send(await fileToJpegB64(f));}
     }catch(e){fail=e.message||String(e);break;}
   }
-  fotoBusy=false;renderFotos(fail||cut||null);onChange();
+  fotoBusy=false;renderFotos(fail||cut||null);onChange();syncPeer();
   if(done)showToast('✓ '+done+' foto'+(done===1?'':'s')+' subida'+(done===1?'':'s')+'. Guarda el proyecto para conservar el QR.');
   if(fail||cut)showToast(fail||cut,true);
 }
 async function delFoto(n){
   if(!confirm('¿Quitar esta foto? Dejará de verse con el QR.'))return;
-  try{const j=await fotosApi('del',{n});fotos=j.files||[];fotoN=fotos.length;renderFotos();onChange();}catch(e){showToast('No se pudo quitar: '+(e.message||e),true);}
+  try{const j=await fotosApi('del',{n});fotos=j.files||[];fotoN=fotos.length;renderFotos();onChange();syncPeer();}catch(e){showToast('No se pudo quitar: '+(e.message||e),true);}
 }
 function fotosLink(){const u=new URL('fotos.html',location.href);u.search='?t='+fotoToken+'&n='+encodeURIComponent($('fStand').value.trim());return u.href;}
 function qrSvg(text,quiet){
@@ -448,6 +448,16 @@ function lbxClose(){$('lbx').classList.remove('on');}
 document.addEventListener('keydown',e=>{if(!$('lbx').classList.contains('on'))return;if(e.key==='Escape')lbxClose();if(e.key==='ArrowLeft')lbxGo(-1);if(e.key==='ArrowRight')lbxGo(1);});
 function copyFotosLink(){const u=fotosLink();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>showToast('✓ Enlace copiado')).catch(()=>prompt('Copia el enlace:',u));}
 
+
+async function syncPeer(){
+  if(!sb||!fotoToken||VIEWER) return;
+  const peer=(TABLE==='perfiles')?'material_montaje':'perfiles';
+  try{
+    const {data}=await sb.from(peer).select('*').like('state','%"fotoToken":"'+fotoToken+'"%');
+    for(const r of (data||[])){ let st; try{ st=JSON.parse(r.state); }catch(e){ continue; }
+      if(+st.fotoN!==fotoN){ st.fotoN=fotoN; await sb.from(peer).update({state:JSON.stringify(st)}).eq('id',r.id); } }
+  }catch(e){}
+}
 // ===================== HOJA / IMPRESIÓN / PDF =====================
 function sheetTitle(){const s=$('fStand').value.trim();return s?'MATERIAL MONTAJE '+s:'MATERIAL MONTAJE';}
 function headFields(){const f=[];[['Pabellón','fPabellon'],['Calle','fCalle']].forEach(([l,id])=>{const v=$(id).value.trim();if(v)f.push({label:l,value:v});});return f;}
@@ -723,14 +733,14 @@ UPF.forEach(id=>{$(id).addEventListener('input',()=>forceUp($(id)));$(id).addEve
 $('newProjectNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')createNewProject();});
 const VIEWER=new URLSearchParams(location.search).get('v');
 function pinGate(ok){
-  try{ if(sessionStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
+  try{ if(localStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
   const o=document.createElement('div'); o.id='pinGate';
   o.style.cssText='position:fixed;inset:0;background:#1c1c1e;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,Helvetica,sans-serif';
   o.innerHTML='<div style="background:#fff;border-radius:14px;padding:28px 24px;max-width:360px;width:100%;text-align:center;color:#1c1c1e"><div style="font-size:20px;font-weight:700;margin-bottom:6px">911 STAFF</div><div style="font-size:14px;margin-bottom:16px;color:#555">Documento interno. Introduce el código para verlo.</div><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" style="font-size:26px;text-align:center;letter-spacing:.4em;width:100%;padding:10px;border:1px solid #1c1c1e;border-radius:8px;box-sizing:border-box"><button id="pinBt" style="margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;background:#f5c518;font-size:15px;font-weight:700;cursor:pointer">Entrar</button><div id="pinMsg" style="margin-top:14px;color:#c0392b;font-weight:700;font-size:15px;line-height:1.35"></div></div>';
   document.body.appendChild(o);
   const go=()=>{ const v=document.getElementById('pinIn').value;
-    if(v==='0911'){ try{sessionStorage.setItem('p911','1');}catch(e){} o.remove(); ok(); }
-    else{ document.getElementById('pinMsg').textContent='No eres de 911 staff, no puedo mostrarte este documento.'; document.getElementById('pinIn').value=''; } };
+    if(v==='0911'){ try{localStorage.setItem('p911','1');}catch(e){} o.remove(); ok(); }
+    else{ document.getElementById('pinMsg').textContent='No eres de 911 staff, no puedo mostrarte este documento.'; ['pinIn','pinBt'].forEach(i=>document.getElementById(i).remove()); } };
   document.getElementById('pinBt').onclick=go; document.getElementById('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
   setTimeout(()=>document.getElementById('pinIn').focus(),50);
 }
