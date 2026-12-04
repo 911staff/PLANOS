@@ -24,14 +24,26 @@ const API='https://dtdcetyultwhjtwtzzcq.supabase.co/functions/v1/material-fotos'
 const P=new URLSearchParams(location.search),T=P.get('t')||'',N=P.get('n')||'';
 const $=id=>document.getElementById(id);let L=[],i=0;
 if(N){$('ttl').textContent=N;document.title=N+' · Fotos';}
-(async()=>{
+function pinGate(ok){
+  try{ if(sessionStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
+  const o=document.createElement('div'); o.id='pinGate';
+  o.style.cssText='position:fixed;inset:0;background:#1c1c1e;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,Helvetica,sans-serif';
+  o.innerHTML='<div style="background:#fff;border-radius:14px;padding:28px 24px;max-width:360px;width:100%;text-align:center;color:#1c1c1e"><div style="font-size:20px;font-weight:700;margin-bottom:6px">911 STAFF</div><div style="font-size:14px;margin-bottom:16px;color:#555">Documento interno. Introduce el código para verlo.</div><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" style="font-size:26px;text-align:center;letter-spacing:.4em;width:100%;padding:10px;border:1px solid #1c1c1e;border-radius:8px;box-sizing:border-box"><button id="pinBt" style="margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;background:#f5c518;font-size:15px;font-weight:700;cursor:pointer">Entrar</button><div id="pinMsg" style="margin-top:14px;color:#c0392b;font-weight:700;font-size:15px;line-height:1.35"></div></div>';
+  document.body.appendChild(o);
+  const go=()=>{ const v=document.getElementById('pinIn').value;
+    if(v==='0911'){ try{sessionStorage.setItem('p911','1');}catch(e){} o.remove(); ok(); }
+    else{ document.getElementById('pinMsg').textContent='No eres de 911 staff, no puedo mostrarte este documento.'; document.getElementById('pinIn').value=''; } };
+  document.getElementById('pinBt').onclick=go; document.getElementById('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
+  setTimeout(()=>document.getElementById('pinIn').focus(),50);
+}
+pinGate(async()=>{
  if(!/^[a-f0-9]{32}$/.test(T)){$('c').textContent='Enlace no válido.';return;}
  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({a:'list',t:T})});const j=await r.json();if(!r.ok)throw 0;L=j.files||[];}
  catch(e){$('c').textContent='No se pudieron cargar las fotos. Prueba de nuevo.';return;}
  if(!L.length){$('c').textContent='Todavía no hay fotos en este proyecto.';return;}
  $('c').className='g';$('c').innerHTML='';
  L.forEach((f,k)=>{const b=document.createElement('button');b.innerHTML='<img loading="lazy" alt="Foto '+(k+1)+'" src="'+f.u+'">';b.onclick=()=>show(k);$('c').appendChild(b);});
-})();
+});
 function show(k){i=(k+L.length)%L.length;$('im').innerHTML='<img alt="" src="'+L[i].u+'">';$('ct').textContent=(i+1)+' / '+L.length;$('dl').href=L[i].u;$('lb').classList.add('on');}
 $('pv').onclick=()=>show(i-1);$('nx').onclick=()=>show(i+1);$('cl').onclick=()=>$('lb').classList.remove('on');
 document.addEventListener('keydown',e=>{if(!$('lb').classList.contains('on'))return;if(e.key==='ArrowLeft')show(i-1);if(e.key==='ArrowRight')show(i+1);if(e.key==='Escape')$('cl').click();});

@@ -153,6 +153,8 @@ input:focus,select:focus{border-color:var(--accent);}
  #printSheet .pbody{flex:none;}
  #printSheet .pbody{column-fill:balance;}
 }
+body.viewer{background:#fff;padding:0;margin:0}body.viewer .wrap,body.viewer .overlay,body.viewer #lbx{display:none!important}
+body.viewer #printSheet{display:block;width:210mm;min-height:297mm;margin:0 auto;background:#fff;display:flex;flex-direction:column}
 input.up{text-transform:uppercase}
 </style>
 </head>
@@ -214,7 +216,7 @@ const CATS=[
   {title:'Tirantas',items:N(['Tiranta 3m','Tiranta 4m','Tiranta 5m'])},
   {title:'Postes',items:N(['Poste 1m','Poste 2m','Poste 3m','Poste 4m','Poste 5m'])},
   {title:'Mainel',items:N(['Mainel 0.32','Mainel 1m','Mainel 2m','Mainel 3m','Mainel 4m'])},
-  {title:'Otros',items:[{name:'Diagonales'},{name:'Perfil para tensar lona',measure:{unit:'cm',label:'Medida'},link:'perfiles.html'}]}]},
+  {title:'Otros',items:[{name:'Diagonales'},{name:'Perfil para tensar lona',flag:true,noLoc:true}]}]},
  {id:'mob',name:'Mobiliario',noLoc:true,groups:[
   {title:'Mesas',items:N(['Mesa doble pequeña de madera con cristal','Mesa despacho','Mesa alta','Mesa alta con funda','Mesa redonda blanca','Mesa redonda haya','Mesa PVC','Mesa PVC con funda','Mesa baja blanca','Mesa baja cristal'])},
   {title:'Sillas y taburetes',items:N(['Silla blanca','Silla blanca con agujeros','Taburete de haya','Taburete negro'])},
@@ -268,7 +270,7 @@ function applyState(str){
     return Object.assign({},l,{id:l.id||lid(),o:Object.assign(defOpts(it),l.o&&typeof l.o==='object'?l.o:{}),q:l.q==null?'':l.q,loc:l.loc||''});});
   if(raw.length-lines.length>0)showToast((raw.length-lines.length)+' línea(s) de un material que ya no existe se han apartado (no se imprimen).',true);
   fotoToken=/^[a-f0-9]{32}$/.test(s.fotoToken||'')?s.fotoToken:'';fotoN=+s.fotoN||0;fotos=[];
-  syncMoqueta();renderAll();renderFotos();if(fotoToken)loadFotos();
+  syncMoqueta();renderAll();renderFotos();if(fotoToken&&!VIEWER)loadFotos();
 }
 const hasMoq=()=>live().some(l=>l.item===MOQ_ITEM.id);
 // Si hay moqueta, siempre van fleje y cinta. Sin moqueta, desaparecen los añadidos automáticamente.
@@ -280,6 +282,7 @@ function syncMoqueta(){
 const hasValidMoq=()=>live().some(l=>l.item===MOQ_ITEM.id&&validLine(l));
 function addItem(id){
   const it=ITEM[id];const d=defOpts(it);
+  if(it.flag){const ex=live().find(l=>l.item===id);if(ex){ex.rm=true;}else lines.push({id:lid(),item:id,q:1,o:d,loc:'',auto:false});afterChange(it.cat);return;}
   if(!it.measure){
     const ex=live().find(l=>l.item===id&&!l.loc&&JSON.stringify(l.o)===JSON.stringify(d));
     if(ex){ex.q=(numVal(ex.q)||0)+1;afterChange(it.cat);return;}
@@ -309,6 +312,7 @@ function lineHtml(l){
   let h='<div class="ln'+(bad?' miss':'')+(!it.auto&&numVal(l.q)===0?' off':'')+(l.ok?' okd':'')+'" data-l="'+l.id+'">';
   h+='<label class="ok" title="Chequeado"><input type="checkbox" '+(l.ok?'checked':'')+' onchange="setOk(\''+l.id+'\',this.checked)"></label>';
   if(it.auto) h+='';
+  else if(it.flag) h+='<div class="q"><span class="u" style="margin:0 6px">marcado</span></div>';
   else if(m) h+='<div class="q"><input type="text" inputmode="decimal" maxlength="9" value="'+esc(qv)+'" placeholder="'+esc(m.label)+'" oninput="setQ(\''+l.id+'\',this.value)"><span class="u">'+esc(m.unit)+'</span></div>';
   else h+='<div class="q"><button onclick="qtyStep(\''+l.id+'\',-1)">−</button><input type="number" min="0" max="99999" step="1" value="'+esc(qv)+'" oninput="setQ(\''+l.id+'\',this.value)"><button onclick="qtyStep(\''+l.id+'\',1)">+</button></div>';
   h+='<div class="nm">'+esc(it.name)+(CATS.find(c=>c.id===it.cat).showGrp?'<small>'+esc(it.grp)+'</small>':'')+'</div>';
@@ -316,10 +320,11 @@ function lineHtml(l){
     if(op.type==='chk') h+='<label class="ck"><input type="checkbox" '+(l.o[op.k]?'checked':'')+' onchange="setOpt(\''+l.id+'\',\''+op.k+'\',this.checked)"> '+esc(op.label)+'</label>';
     else{const v=l.o[op.k];h+='<select class="'+(v===''?'blank':'')+'" title="'+esc(op.label)+'" onchange="setOpt(\''+l.id+'\',\''+op.k+'\',this.value)">'+(v===''?'<option value="">'+esc(op.label)+'…</option>':'')+optVals(op,l.o).map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';}
   });
-  if(it.link) h+='<a class="lk" href="'+it.link+'" target="_blank" rel="noopener" title="Abrir Perfiles para despiezar">→ Perfiles</a>';
+  if(false) h+='<a class="lk" href="'+it.link+'" target="_blank" rel="noopener" title="Abrir Perfiles para despiezar">→ Perfiles</a>';
   if(!locOff(it)) h+='<input type="text" class="loc" placeholder="Ubicación (opcional)" value="'+esc(l.loc)+'" oninput="setLoc(\''+l.id+'\',this.value)">';
   else h+='<span style="flex:1 1 140px"></span>';
-  if(!it.auto) h+='<button class="ib" title="Duplicar línea" onclick="dupLine(\''+l.id+'\')">⧉</button>';
+  if(it.flag) h+='<span class="auto" title="La cantidad se ve en el QR de Perfiles">cantidad: revisar QR · pulsa el botón de arriba para quitarlo</span>';
+  else if(!it.auto) h+='<button class="ib" title="Duplicar línea" onclick="dupLine(\''+l.id+'\')">⧉</button>';
   if(it.auto) h+='<span class="auto" title="Va siempre con la moqueta">con moqueta</span>';
   return h+'</div>';
 }
@@ -329,7 +334,7 @@ function catHtml(c){
   let h='<div class="panel" id="cat_'+c.id+'" '+(c.id===activeTab?'':'style="display:none"')+'><h2>'+esc(c.name)+'<b>'+mine.length+' línea'+(mine.length===1?'':'s')+'</b></h2>';
   c.groups.forEach(g=>{
     if(g.title)h+='<div class="grp">'+esc(g.title)+'</div>';
-    h+='<div class="chips">'+g.items.filter(it=>!it.hidden).map(it=>'<button class="chip'+(cnt[it.id]?' has':'')+'" onclick="addItem(\''+it.id+'\')">'+esc(it.name)+(cnt[it.id]&&!it.measure?'<span class="bd">'+cnt[it.id]+'</span>':'')+'</button>').join('')+'</div>';
+    h+='<div class="chips">'+g.items.filter(it=>!it.hidden).map(it=>'<button class="chip'+(cnt[it.id]?' has':'')+'" onclick="addItem(\''+it.id+'\')">'+esc(it.name)+(cnt[it.id]&&!it.measure&&!it.flag?'<span class="bd">'+cnt[it.id]+'</span>':'')+'</button>').join('')+'</div>';
   });
   h+='<div class="lines"><h3>Añadido</h3>'+(mine.length?mine.map(lineHtml).join(''):'<div class="empty">Nada todavía. Toca un material de arriba.</div>')+'</div></div>';
   return h;
@@ -454,8 +459,8 @@ function lineText(l){
   itemOpts(it).forEach(op=>{if(op.type==='chk'){if(l.o[op.k])parts.push(op.label);}else if(l.o[op.k])parts.push(l.o[op.k]);});
   return parts.join(' · ');
 }
-function lineQty(l){const it=ITEM[l.item];if(it.auto)return '';return it.measure?numTxt(l.q)+' '+it.measure.unit:String(numVal(l.q));}
-function validLine(l){const it=ITEM[l.item];if(it.auto)return hasValidMoq();const n=numVal(l.q);return n>0&&!!(it.measure||Number.isInteger(n));}
+function lineQty(l){const it=ITEM[l.item];if(it.auto)return '';if(it.flag)return 'ver QR';return it.measure?numTxt(l.q)+' '+it.measure.unit:String(numVal(l.q));}
+function validLine(l){const it=ITEM[l.item];if(it.auto)return hasValidMoq();if(it.flag)return true;const n=numVal(l.q);return n>0&&!!(it.measure||Number.isInteger(n));}
 function sheetModel(){
   const secs=[];
   CATS.forEach(c=>{
@@ -637,7 +642,7 @@ const isDirty=()=>serialize()!==lastSaved;
 const clock=()=>new Date().toLocaleTimeString('es-ES');
 let draftTimer=null;
 let _pq=null;
-function onChange(){try{const k=hasPerfQR();if(_pq!==null&&k!==_pq&&!fotoBusy)renderFotos();_pq=k;}catch(e){}clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}},500);}
+function onChange(){if(VIEWER)return;try{const k=hasPerfQR();if(_pq!==null&&k!==_pq&&!fotoBusy)renderFotos();_pq=k;}catch(e){}clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}},500);}
 function projectNameFallback(){const f=[$('fStand').value,$('fPabellon').value,$('fCalle').value].map(x=>x.trim()).filter(Boolean).join(' ');return $('projName').value.trim()||f||('Material '+new Date().toLocaleString('es-ES'));}
 async function saveProject(silent){
   if(!sb){if(!silent)showToast('Sin conexión con la nube (Supabase no ha cargado).',true);return;}
@@ -708,7 +713,7 @@ function clearAll(){
   if(!clearArmed){clearArmed=true;b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{clearArmed=false;b.textContent='🗑 Limpiar todo';},3000);return;}
   clearArmed=false;b.textContent='🗑 Limpiar todo';const keep=$('projName').value;applyState(JSON.stringify({name:keep,fotoToken,fotoN}));onChange();showToast('Hoja limpia (las fotos del proyecto se conservan)');
 }
-setInterval(()=>{if(!isDirty())return;try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}if(currentProjectId)saveProject(true);},60000);
+setInterval(()=>{if(VIEWER||!isDirty())return;try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}if(currentProjectId)saveProject(true);},60000);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveProject(false);}});
 window.addEventListener('beforeunload',e=>{if(currentProjectId&&isDirty()){e.preventDefault();e.returnValue='';}});
 const UPF=['fStand','fCalle'];
@@ -716,7 +721,38 @@ function forceUp(el){const v=el.value,u=v.toUpperCase();if(v!==u){const a=el.sel
 UPF.forEach(id=>{$(id).addEventListener('input',()=>forceUp($(id)));$(id).addEventListener('change',()=>forceUp($(id)));});
 ['projName','fStand','fPabellon','fCalle'].forEach(id=>$(id).addEventListener('input',onChange));
 $('newProjectNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')createNewProject();});
+const VIEWER=new URLSearchParams(location.search).get('v');
+function pinGate(ok){
+  try{ if(sessionStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
+  const o=document.createElement('div'); o.id='pinGate';
+  o.style.cssText='position:fixed;inset:0;background:#1c1c1e;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,Helvetica,sans-serif';
+  o.innerHTML='<div style="background:#fff;border-radius:14px;padding:28px 24px;max-width:360px;width:100%;text-align:center;color:#1c1c1e"><div style="font-size:20px;font-weight:700;margin-bottom:6px">911 STAFF</div><div style="font-size:14px;margin-bottom:16px;color:#555">Documento interno. Introduce el código para verlo.</div><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" style="font-size:26px;text-align:center;letter-spacing:.4em;width:100%;padding:10px;border:1px solid #1c1c1e;border-radius:8px;box-sizing:border-box"><button id="pinBt" style="margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;background:#f5c518;font-size:15px;font-weight:700;cursor:pointer">Entrar</button><div id="pinMsg" style="margin-top:14px;color:#c0392b;font-weight:700;font-size:15px;line-height:1.35"></div></div>';
+  document.body.appendChild(o);
+  const go=()=>{ const v=document.getElementById('pinIn').value;
+    if(v==='0911'){ try{sessionStorage.setItem('p911','1');}catch(e){} o.remove(); ok(); }
+    else{ document.getElementById('pinMsg').textContent='No eres de 911 staff, no puedo mostrarte este documento.'; document.getElementById('pinIn').value=''; } };
+  document.getElementById('pinBt').onclick=go; document.getElementById('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
+  setTimeout(()=>document.getElementById('pinIn').focus(),50);
+}
+
+async function bootViewer(tok){
+  document.body.classList.add('viewer');document.title='Material del stand · 911 Staff';
+  const root=$('printSheet');const msg=t=>{root.innerHTML='<div style="font:16px Arial;padding:30px;text-align:center">'+esc(t)+'</div>';};
+  if(!/^[a-f0-9]{32}$/.test(tok)){msg('Enlace no válido.');return;}
+  pinGate(async()=>{
+    if(!sb){msg('No se pudo conectar con la nube. Revisa la conexión.');return;}
+    msg('Cargando material…');
+    try{
+      const {data,error}=await withTimeout(sb.from(TABLE).select('*').like('state','%"fotoToken":"'+tok+'"%').order('updated_at',{ascending:false}).limit(1),12000);
+      if(error)throw error;
+      if(!data||!data.length){msg('Este stand todavía no tiene material guardado.');return;}
+      applyState(data[0].state||'{}');renderPrintSheet();
+      const fit=()=>{const k=Math.min(1,window.innerWidth/(210*3.7795));document.body.style.zoom=k;};fit();window.addEventListener('resize',fit);
+    }catch(e){msg('No se pudo cargar: '+(e.message||e));}
+  });
+}
 (function boot(){
+  if(VIEWER){bootViewer(VIEWER);return;}
   $('overlayLogo').src=LOGO_DATA;
   const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
     g.globalCompositeOperation='source-in';g.fillStyle='#f5c518';g.fillRect(0,0,c.width,c.height);$('brandLogo').src=c.toDataURL('image/png');};

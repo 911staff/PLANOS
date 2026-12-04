@@ -149,6 +149,7 @@
     .ps-sec .ln{padding:2mm 2mm;border-bottom:.25mm solid #000;}
     .ps-sec .tp{padding:2.5mm 2mm 0;font-size:13.5pt;font-weight:700;}
     .ps-foot{font-size:9pt;margin-top:2mm;}
+    .ps-qg{display:flex;gap:4mm;align-items:center;flex:1}
     .ps-qr{display:flex;gap:6mm;align-items:center;margin-top:10mm;padding-top:4mm;border-top:.5mm solid #000;break-inside:avoid;}
     .ps-qr svg{width:26mm;height:26mm;flex:none;}
     .ps-qr b{display:block;font-size:11pt;letter-spacing:.05em;margin-bottom:1mm;}
@@ -196,6 +197,7 @@ body.viewer #printSheet .ps-sec .tp{padding:2.5mm 2mm 0;font-size:13.5pt;font-we
 body.viewer #printSheet .ps-foot{font-size:9pt;margin-top:2mm;}
 #vbar{display:none}body.viewer #vbar{display:flex;gap:10px;justify-content:center;margin:14px 0}
 #vbar button{padding:10px 16px;border-radius:8px;border:1px solid #1c1c1e;background:#f5c518;font:inherit;cursor:pointer}
+body.viewer .ps-qg{display:flex;gap:4mm;align-items:center;flex:1}
 body.viewer .ps-qr{display:flex;gap:5mm;align-items:center;margin-top:8mm;padding-top:4mm;border-top:.5mm solid #000}
 body.viewer .ps-qr svg{width:26mm;height:26mm;flex:none}body.viewer .ps-qr b{display:block;font-size:11pt;margin-bottom:1mm}body.viewer .ps-qr span{font-size:9.5pt}
 
@@ -282,7 +284,7 @@ input.up{text-transform:uppercase}
 // =====================================================================
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let fotoToken='',fotoN=0,fotos=[];
-let walls=[];
+let walls=[], fromMat=false;
 const VIEWER=new URLSearchParams(location.search).get('v');
 const MAX_ROWS = 200;      // tope de filas de perfiles
 const MIN_ROWS = 5;        // filas con las que arranca
@@ -405,7 +407,7 @@ function getState(){
   return {
     name: $('projName').value,
     stand: $('fStand').value, pabellon: $('fPabellon').value, calle: $('fCalle').value,
-    tol: getTol(), horiz: rows.map(r=>r.input.value), postes, fotoToken, fotoN, walls
+    tol: getTol(), horiz: rows.map(r=>r.input.value), postes, fotoToken, fotoN, walls, fromMat
   };
 }
 function serialize(){ return JSON.stringify(getState()); }
@@ -423,6 +425,7 @@ function applyState(str){
   // postes: formato nuevo (objeto por medida). Los proyectos antiguos (lista de longitudes) no se trasladan.
   const po = (st.postes && !Array.isArray(st.postes) && typeof st.postes === 'object') ? st.postes : {};
   POSTES.forEach((len,i)=>{ posteInputs[i].value = po[String(len)] || ''; });
+  fromMat = !!st.fromMat;
   walls = Array.isArray(st.walls) ? st.walls.filter(w=>w&&Array.isArray(w.chain)) : []; renderWalls();
   fotoToken = /^[a-f0-9]{32}$/.test(st.fotoToken||'') ? st.fotoToken : ''; fotoN = +st.fotoN || 0; fotos = [];
   recomputeAll(); renderFotos(); if(fotoToken && !VIEWER) loadFotos();
@@ -782,8 +785,11 @@ function renderPrintSheet(){
     root.appendChild(el('div','ps-foot','Negro: estructura de la pared. Rojo: perfiles cortados para tensar la tela.'));
   }
   if(m.anyApprox) root.appendChild(el('div','ps-foot',FOOT_APPROX));
-  if(hasQR()){ const f=el('div','ps-qr'); f.innerHTML=qrSvg(fotosLink(),2).svg;
-    const t=el('div'); t.appendChild(el('b',null,'FOTOS DEL MONTAJE')); t.appendChild(el('span',null,'Escanea el código con el móvil para ver las fotos de este stand.')); f.appendChild(t); root.appendChild(f); }
+  if(hasQR()||hasMatQR()){ const f=el('div','ps-qr');
+    const add=(link,tit,txt)=>{ const g=el('div','ps-qg'); g.innerHTML=qrSvg(link,2).svg; const t=el('div'); t.appendChild(el('b',null,tit)); t.appendChild(el('span',null,txt)); g.appendChild(t); f.appendChild(g); };
+    if(hasQR()) add(fotosLink(),'FOTOS DEL MONTAJE','Escanea el código con el móvil para ver las fotos de este stand.');
+    if(hasMatQR()) add(matLink(),'MATERIAL DE ESTE STAND','Escanea el código si pierdes la hoja. Pide el código de 911 Staff.');
+    root.appendChild(f); }
   fitOnePage(root);
 }
 function fitOnePage(root){
@@ -809,7 +815,7 @@ window.addEventListener('beforeprint', ()=>{ renderPrintSheet(); });
 function buildPdf(){
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
-  const PW=210, PH=297, M=20, QRH=hasQR()?38:0, BOTTOM=PH-M-4-QRH;
+  const PW=210, PH=297, M=20, QRH=(hasQR()||hasMatQR())?38:0, BOTTOM=PH-M-4-QRH;
   const m = sheetModel(), fields = headFields(), title = sheetTitle(), today = todayStr();
   const LH=9.4;                    // alto de cada línea
   let y = M;
@@ -883,12 +889,13 @@ function buildPdf(){
   if(m.anyApprox){ ensure(8); txt(FOOT_APPROX, M, y+2, 9, false); }
   if(QRH){
     doc.setPage(doc.getNumberOfPages());
-    const q=qrSvg(fotosLink(),0).q, qn=q.getModuleCount(), size=27, cs=size/qn, y0=PH-M-size, x0=M;
+    const size=27, y0=PH-M-size;
     doc.setDrawColor(0,0,0); doc.setLineWidth(.4); doc.line(M,y0-4,RIGHT,y0-4); doc.setFillColor(0,0,0);
-    for(let r=0;r<qn;r++) for(let c=0;c<qn;c++) if(q.isDark(r,c)) doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');
-    txt('FOTOS DEL MONTAJE',x0+size+6,y0+10,11,true);
-    txt('Escanea el código con el móvil',x0+size+6,y0+16,9.5,false);
-    txt('para ver las fotos de este stand.',x0+size+6,y0+20.5,9.5,false);
+    const its=[]; if(hasQR()) its.push([fotosLink(),'FOTOS DEL MONTAJE',['Escanea el código con el móvil','para ver las fotos de este stand.']]);
+    if(hasMatQR()) its.push([matLink(),'MATERIAL DE ESTE STAND',['Escanea el código si pierdes la hoja.','Pide el código de 911 Staff.']]);
+    its.forEach((it,k)=>{ const q=qrSvg(it[0],0).q, qn=q.getModuleCount(), cs=size/qn, x0=M+k*((RIGHT-M)/2);
+      for(let r=0;r<qn;r++) for(let c=0;c<qn;c++) if(q.isDark(r,c)) doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');
+      txt(it[1],x0+size+4,y0+10,its.length>1?8.5:11,true); txt(it[2][0],x0+size+4,y0+16,8.5,false); txt(it[2][1],x0+size+4,y0+20.5,8.5,false); });
   }
   const n = doc.getNumberOfPages();
   if(n>1) for(let p=1;p<=n;p++){ doc.setPage(p); txt(p+'/'+n, RIGHT, PH-10, 8, false, {align:'right'}); }
@@ -1000,6 +1007,9 @@ function qrSvg(text,quiet){
   return {n,svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>',q};
 }
 const hasQR=()=>!!fotoToken&&fotoN>0;
+const MAT_URL='https://planos.911staff.com/material.html';
+const hasMatQR=()=>!!fotoToken&&fromMat;
+const matLink=()=>MAT_URL+'?v='+fotoToken;
 function renderFotos(err,msg){
   const box=$('fotosBox');if(!box)return;
   let h='<h2>Fotos del montaje · QR <b>'+fotoN+'/'+FOTOS_MAX+'</b></h2>';
@@ -1043,7 +1053,7 @@ async function impPick(row,st){
       tok=newToken();st.fotoToken=tok;
       const {error}=await withTimeout(sb.from('material_montaje').update({state:JSON.stringify(st)}).eq('id',row.id),12000);if(error)throw error;
     }
-    fotoToken=tok;fotoN=+st.fotoN||0;fotos=[];
+    fotoToken=tok;fotoN=+st.fotoN||0;fotos=[];fromMat=true;
     if(!$('fStand').value.trim()&&st.stand)$('fStand').value=String(st.stand).toUpperCase();
     if(!$('fCalle').value.trim()&&st.calle)$('fCalle').value=String(st.calle).toUpperCase();
     impClose();renderFotos();await loadFotos();onChange();
@@ -1189,7 +1199,7 @@ function clearAll(){
   if(!clearArmed){ clearArmed = true; b.textContent = '¿Seguro? Pulsa otra vez'; setTimeout(()=>{ clearArmed=false; b.textContent='🗑 Limpiar todo'; }, 3000); return; }
   clearArmed = false; b.textContent = '🗑 Limpiar todo';
   const keep = $('projName').value;
-  applyState(JSON.stringify({name:keep, fotoToken, fotoN}));   // se conserva el QR/fotos del proyecto (igual que en Material)
+  applyState(JSON.stringify({name:keep, fotoToken, fotoN, fromMat}));   // se conserva el QR/fotos del proyecto (igual que en Material)
   onChange(); showToast('Hoja limpia (el QR y las fotos del proyecto se conservan)');
 }
 
@@ -1214,10 +1224,26 @@ $('newProjectNameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') cr
 // =====================================================================
 
 // ---- Visor de solo lectura: perfiles.html?v=<token del QR> (lo abre el QR de Material) ----
+function pinGate(ok){
+  try{ if(sessionStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
+  const o=document.createElement('div'); o.id='pinGate';
+  o.style.cssText='position:fixed;inset:0;background:#1c1c1e;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,Helvetica,sans-serif';
+  o.innerHTML='<div style="background:#fff;border-radius:14px;padding:28px 24px;max-width:360px;width:100%;text-align:center;color:#1c1c1e"><div style="font-size:20px;font-weight:700;margin-bottom:6px">911 STAFF</div><div style="font-size:14px;margin-bottom:16px;color:#555">Documento interno. Introduce el código para verlo.</div><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" style="font-size:26px;text-align:center;letter-spacing:.4em;width:100%;padding:10px;border:1px solid #1c1c1e;border-radius:8px;box-sizing:border-box"><button id="pinBt" style="margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;background:#f5c518;font-size:15px;font-weight:700;cursor:pointer">Entrar</button><div id="pinMsg" style="margin-top:14px;color:#c0392b;font-weight:700;font-size:15px;line-height:1.35"></div></div>';
+  document.body.appendChild(o);
+  const go=()=>{ const v=document.getElementById('pinIn').value;
+    if(v==='0911'){ try{sessionStorage.setItem('p911','1');}catch(e){} o.remove(); ok(); }
+    else{ document.getElementById('pinMsg').textContent='No eres de 911 staff, no puedo mostrarte este documento.'; document.getElementById('pinIn').value=''; } };
+  document.getElementById('pinBt').onclick=go; document.getElementById('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
+  setTimeout(()=>document.getElementById('pinIn').focus(),50);
+}
+
 async function bootViewer(tok){
   document.body.classList.add('viewer'); document.title='Perfiles del stand · 911 Staff';
   const root=$('printSheet'); const msg=t=>{ root.innerHTML='<div style="font:16px Arial;padding:30px;text-align:center">'+esc(t)+'</div>'; };
   if(!/^[a-f0-9]{32}$/.test(tok)){ msg('Enlace no válido.'); return; }
+  pinGate(()=>bootViewerLoad(tok,msg));
+}
+async function bootViewerLoad(tok,msg){
   if(!sb){ msg('No se pudo conectar con la nube. Revisa la conexión.'); return; }
   msg('Cargando perfiles…');
   try{
