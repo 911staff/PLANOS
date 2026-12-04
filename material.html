@@ -346,7 +346,7 @@ function renderAll(){
 function setTab(id){activeTab=id;renderAll();}
 
 // ===================== FOTOS + QR =====================
-const FOTOS_MAX=12;
+const FOTOS_MAX=20;
 const newToken=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('');};
 async function fotosApi(a,extra){
   const r=await withTimeout(fetch(SUPABASE_URL+'/functions/v1/material-fotos',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({a,t:fotoToken},extra||{}))}),30000);
