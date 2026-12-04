@@ -197,6 +197,18 @@ body.viewer #printSheet .ps-foot{font-size:9pt;margin-top:2mm;}
 #vbar button{padding:10px 16px;border-radius:8px;border:1px solid #1c1c1e;background:#f5c518;font:inherit;cursor:pointer}
 body.viewer .ps-qr{display:flex;gap:5mm;align-items:center;margin-top:8mm;padding-top:4mm;border-top:.5mm solid #000}
 body.viewer .ps-qr svg{width:26mm;height:26mm;flex:none}body.viewer .ps-qr b{display:block;font-size:11pt;margin-bottom:1mm}body.viewer .ps-qr span{font-size:9.5pt}
+
+.wlist .projitem{margin-bottom:8px}
+.wpal{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.wpal button{padding:9px 13px;border-radius:7px;border:1px solid #1c1c1e;background:#fff;font:inherit;font-size:13px;cursor:pointer;color:#1c1c1e}
+.wpal button.sq{background:#1c1c1e;color:#fff}.wpal button.dim{opacity:.35}
+.wpal input{width:110px;background:#fff;border:1px solid #1c1c1e;color:#1c1c1e}
+.wsvg{border:1px solid var(--light-line);border-radius:8px;padding:8px;overflow:auto;background:#fff;margin:10px 0}
+.wsvg svg{display:block;width:100%;height:auto;min-width:560px}
+.ps-wall{break-inside:avoid;page-break-inside:avoid;margin-bottom:8mm}
+.ps-wall svg{width:100%;height:auto;display:block}
+.ps-wall .wt{font-size:11pt;font-weight:700;margin-bottom:2mm}
+body.viewer .ps-wall{margin-bottom:8mm}body.viewer .ps-wall svg{width:100%;height:auto}body.viewer .ps-wall .wt{font-weight:700;margin-bottom:2mm}
 input.up{text-transform:uppercase}
 </style>
 </head>
@@ -246,6 +258,8 @@ input.up{text-transform:uppercase}
 
   <div id="tables"></div>
 
+  <div class="panel" id="wallsBox"></div>
+  <div class="overlay hidden" id="wallOverlay"><div class="overlay-box" style="width:940px;max-height:92vh" id="wallBox"></div></div>
   <div class="panel" id="fotosBox"></div>
   <div id="lbx"><div class="im" id="lbxIm"></div><div class="bar"><button onclick="lbxGo(-1)">‹</button><span id="lbxCt"></span><button onclick="lbxGo(1)">›</button><button onclick="lbxClose()">Cerrar</button></div></div>
   <div class="overlay hidden" id="impOverlay"><div class="overlay-box"><h2>Importar de Material</h2><div class="sub2">Elige el proyecto de material de montaje: los dos QR llevarán a las mismas fotos.</div><div class="projlist" id="impList"></div><div class="overlay-footer"><button class="smallbtn" onclick="impClose()">Cancelar</button></div></div></div>
@@ -267,6 +281,7 @@ input.up{text-transform:uppercase}
 // =====================================================================
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let fotoToken='',fotoN=0,fotos=[];
+let walls=[];
 const VIEWER=new URLSearchParams(location.search).get('v');
 const MAX_ROWS = 200;      // tope de filas de perfiles
 const MIN_ROWS = 5;        // filas con las que arranca
@@ -276,7 +291,7 @@ const PERFILES = [
   {len:215},{len:206.5},{len:197.5},{len:188.5},{len:169},{len:107.7},
   {len:98.75, alias:98.70},{len:89.75, alias:89.70},{len:67},{len:50}
 ];
-const POSTES = [297.7, 258, 230, 190.3, 95.1];   // solo se indican unidades de cada uno
+const POSTES = [488.1, 392.8, 297.7, 258, 230, 190.3, 107.7, 95.1];   // solo se indican unidades de cada uno
 // Hueco previsto para el stock: más adelante se podrá limitar cuántas piezas hay de cada medida.
 
 const LOGO_B64 = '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';
@@ -389,7 +404,7 @@ function getState(){
   return {
     name: $('projName').value,
     stand: $('fStand').value, pabellon: $('fPabellon').value, calle: $('fCalle').value,
-    tol: getTol(), horiz: rows.map(r=>r.input.value), postes, fotoToken, fotoN
+    tol: getTol(), horiz: rows.map(r=>r.input.value), postes, fotoToken, fotoN, walls
   };
 }
 function serialize(){ return JSON.stringify(getState()); }
@@ -407,6 +422,7 @@ function applyState(str){
   // postes: formato nuevo (objeto por medida). Los proyectos antiguos (lista de longitudes) no se trasladan.
   const po = (st.postes && !Array.isArray(st.postes) && typeof st.postes === 'object') ? st.postes : {};
   POSTES.forEach((len,i)=>{ posteInputs[i].value = po[String(len)] || ''; });
+  walls = Array.isArray(st.walls) ? st.walls.filter(w=>w&&Array.isArray(w.chain)) : []; renderWalls();
   fotoToken = /^[a-f0-9]{32}$/.test(st.fotoToken||'') ? st.fotoToken : ''; fotoN = +st.fotoN || 0; fotos = [];
   recomputeAll(); renderFotos(); if(fotoToken && !VIEWER) loadFotos();
 }
@@ -568,6 +584,134 @@ function recomputeAll(){
   rows.forEach((r,i)=>updateRow(i)); updateTotals(); updatePostes();
 }
 
+
+// =====================================================================
+//  PAREDES (composición de postes 9x9 + horizontales, con snap)
+// =====================================================================
+const SQ = 9;                                   // poste cuadrado 9x9 cm
+const WALL_H = [297.7, 392.8, 488.1, 107.7];    // alturas (el de 107 se cuenta como el de 107,7)
+const WALL_HL = [32, 89.75, 188.5, 287.25, 386];
+const RED = '#d00000', BLK = '#000';
+const r2 = n => Math.round(n*100)/100;
+function wallTotal(w){ return r2(w.chain.reduce((a,c)=>a+(c.t==='s'?SQ:c.l),0)); }
+function expandPieces(r){
+  const out=[];
+  PERFILES.forEach((pf,ci)=>{ const n=r.counts[ci]||0, sh=r.shorts[ci]||0; for(let k=0;k<n;k++) out.push(k<sh?pf.alias:pf.len); });
+  return out.sort((a,b)=>b-a);
+}
+function wallModel(w){
+  const T = wallTotal(w); const sol = T>0 && T<=MAX_CM ? solve(T,getTol()) : null;
+  return {T, sol, pieces: sol?expandPieces(sol):[]};
+}
+// Geometría común (pantalla, impresión y PDF), en cm. Solo contornos: sin relleno, para ahorrar tinta.
+function wallGeom(w){
+  const m = wallModel(w), T = m.T, fs = Math.max(4, T/55), lh = fs*1.5;
+  const rects=[], texts=[]; let y=0;
+  const label=(x,wd,yy,t)=>{ if(t.length*0.6*fs <= wd) texts.push({x:x+wd/2,y:yy,s:t,size:fs,a:'middle'}); };
+  // Fila A: estructura
+  texts.push({x:0,y:y+fs,s:'Estructura de la pared (vista en planta)',size:fs,a:'start',b:true}); y+=lh;
+  let x=0; const yA=y+lh;
+  w.chain.forEach(c=>{ const wd=c.t==='s'?SQ:c.l; rects.push({x,y:yA,w:wd,h:SQ,c:BLK}); if(c.t==='h') label(x,wd,yA-fs*0.35,fmt(c.l)); x+=wd; });
+  y=yA+SQ+fs*1.2;
+  // Filas B y C: perfil superior y su pareja inferior, repartidos con el despiece
+  const row=(title)=>{
+    texts.push({x:0,y:y+fs,s:title,size:fs,a:'start',b:true}); y+=lh;
+    const yy=y+lh; let xx=0;
+    m.pieces.forEach(L=>{ rects.push({x:xx,y:yy,w:L,h:SQ,c:RED}); label(xx,L,yy-fs*0.35,fmt(L)); xx+=L; });
+    y=yy+SQ+fs*1.2;
+  };
+  row('Arriba: '+fmt(T)+' cm'+(m.sol?'':'  (sin solución)'));
+  row('Abajo (pareja, igual que arriba)');
+  texts.push({x:T/2,y:y+fs*0.4,s:'Total '+fmt(T)+' cm',size:fs,a:'middle',b:true});
+  return {W:T, H:y+fs*0.9, rects, texts, T, m};
+}
+function wallSvg(w){
+  const g=wallGeom(w), pad=g.W*0.01+2;
+  let h='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(-pad)+' '+(-pad)+' '+(g.W+2*pad)+' '+(g.H+2*pad)+'" font-family="Arial,Helvetica,sans-serif">';
+  h+='<rect x="'+(-pad)+'" y="'+(-pad)+'" width="'+(g.W+2*pad)+'" height="'+(g.H+2*pad)+'" fill="#fff"/>';
+  g.rects.forEach(r=>{ h+='<rect x="'+r2(r.x)+'" y="'+r2(r.y)+'" width="'+r2(r.w)+'" height="'+r.h+'" fill="#fff" stroke="'+r.c+'" stroke-width="'+r2(Math.max(.35,g.W/900))+'" stroke-linejoin="miter"/>'; });
+  g.texts.forEach(t=>{ h+='<text x="'+r2(t.x)+'" y="'+r2(t.y)+'" font-size="'+r2(t.size)+'" text-anchor="'+t.a+'" fill="#000"'+(t.b?' font-weight="bold"':'')+'>'+esc(t.s)+'</text>'; });
+  return h+'</svg>';
+}
+function wallTitle(w,i){ const T=wallTotal(w); return 'Pared '+(i+1)+' · altura '+fmt(w.h)+' cm · '+fmt(T)+' cm de ancho · 2 postes de '+fmt(w.h); }
+
+let wDraft = null;   // {h, chain}
+function renderWalls(){
+  const b=$('wallsBox'); if(!b) return;
+  let h='<h2><span>Paredes (lonas con perfiles para tensar)</span><span class="hint">compón la pared y se rellenan solos los perfiles y postes</span></h2>';
+  h+='<div class="wlist" style="color:var(--ink)">'+(walls.length?'':'<div class="hint" style="color:var(--muted);font-size:12px;margin-bottom:8px">Aún no hay paredes.</div>')+'</div>';
+  b.innerHTML=h; const list=b.querySelector('.wlist');
+  walls.forEach((w,i)=>{
+    const it=el('div','projitem'); it.style.cssText='background:#232325;border-color:var(--line);color:var(--ink)';
+    it.appendChild(el('span','pname',wallTitle(w,i)));
+    const bt=el('button','smallbtn danger','Quitar'); bt.onclick=()=>wallRemove(i); it.appendChild(bt); list.appendChild(it);
+  });
+  const nb=el('button','smallbtn btn-primary','＋ Nueva pared'); nb.onclick=wallStart; b.appendChild(nb);
+}
+function wallClose(){ $('wallOverlay').classList.add('hidden'); wDraft=null; }
+function wallStart(){
+  wDraft={h:0,chain:[]};
+  const bx=$('wallBox'); bx.innerHTML='<h2>¿Qué altura tiene la pared?</h2><div class="sub2">Se sumarán 2 postes de esa altura (uno en cada extremo).</div>';
+  const pal=el('div','wpal'); pal.style.justifyContent='center';
+  WALL_H.forEach(v=>{ const b=el('button',null,(v===107.7?'107':fmt(v))+' cm'); b.onclick=()=>{ wDraft.h=v; wallEditor(); }; pal.appendChild(b); });
+  bx.appendChild(pal);
+  const f=el('div','overlay-footer'); const c=el('button','smallbtn','Cancelar'); c.onclick=wallClose; f.appendChild(c); bx.appendChild(f);
+  $('wallOverlay').classList.remove('hidden');
+}
+function wallAdd(t,l){
+  const last=wDraft.chain[wDraft.chain.length-1];
+  if(last && last.t===t){ showToast(t==='s'?'Entre dos postes va siempre un perfil horizontal.':'Entre dos horizontales va siempre un poste 9x9.', true); return; }
+  if(t==='h'){ if(!(l>=1 && l<=1000)){ showToast('Medida no válida (1 a 1000 cm).', true); return; } wDraft.chain.push({t:'h',l:r2(l)}); }
+  else wDraft.chain.push({t:'s'});
+  wallEditor();
+}
+function wallEditor(){
+  const bx=$('wallBox'); bx.innerHTML='';
+  bx.appendChild(el('h2',null,'Nueva pared · altura '+fmt(wDraft.h)+' cm'));
+  bx.appendChild(el('div','sub2','Añade piezas de izquierda a derecha: se pegan solas (snap). Siempre alternan poste 9x9 y horizontal; la pared puede empezar o acabar en horizontal.'));
+  const last=wDraft.chain[wDraft.chain.length-1], pal=el('div','wpal');
+  const sq=el('button','sq'+(last&&last.t==='s'?' dim':''),'▢ Poste 9x9'); sq.onclick=()=>wallAdd('s'); pal.appendChild(sq);
+  WALL_HL.forEach(v=>{ const b=el('button',(last&&last.t==='h')?'dim':'',fmt(v)+' cm'); b.onclick=()=>wallAdd('h',v); pal.appendChild(b); });
+  const ci=document.createElement('input'); ci.type='text'; ci.inputMode='decimal'; ci.placeholder='otra medida, ej. 150'; ci.style.width='170px';
+  const cb=el('button',(last&&last.t==='h')?'dim':'','＋ Añadir'); cb.onclick=()=>{ const p=parseLen(ci.value); if(p.empty||p.bad){ showToast('Escribe una medida válida, por ejemplo 150.', true); return; } wallAdd('h',p.v); };
+  ci.addEventListener('keydown',e=>{ if(e.key==='Enter') cb.click(); });
+  pal.append(ci,cb); bx.appendChild(pal);
+  const sv=el('div','wsvg'); const tmp={h:wDraft.h,chain:wDraft.chain};
+  if(tmp.chain.length){ sv.innerHTML=wallSvg(tmp); } else sv.appendChild(el('div','loadingmsg','Empieza añadiendo un poste o un horizontal.'));
+  bx.appendChild(sv);
+  const T=wallTotal(tmp), info=el('div','sub2'); info.style.textAlign='left';
+  const m=wallModel(tmp); const hs=tmp.chain.filter(c=>c.t==='h').length;
+  info.textContent = tmp.chain.length ? ('Suma: '+tmp.chain.map(c=>fmt(c.t==='s'?SQ:c.l)).join(' + ')+' = '+fmt(T)+' cm'+(m.sol?(' → '+m.pieces.length+' perfil'+(m.pieces.length===1?'':'es')+' de la lista'+(m.sol.approx?' (aprox.)':'')):'')) : '';
+  bx.appendChild(info);
+  const f=el('div','overlay-footer'); f.style.cssText='display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
+  const un=el('button','smallbtn','↶ Deshacer'); un.onclick=()=>{ wDraft.chain.pop(); wallEditor(); };
+  const cl=el('button','smallbtn','Vaciar'); cl.onclick=()=>{ wDraft.chain=[]; wallEditor(); };
+  const ca=el('button','smallbtn','Cancelar'); ca.onclick=wallClose;
+  const ok=el('button','smallbtn btn-primary','✔ Distribución terminada'); ok.onclick=wallFinish;
+  f.append(un,cl,ca,ok); bx.appendChild(f);
+}
+function putRow(v){
+  let r=rows.find(x=>x.input.value.trim()===''); 
+  if(!r){ if(rows.length>=MAX_ROWS) return false; addRowRaw(); r=rows[rows.length-1]; }
+  r.input.value=String(v); return true;
+}
+function wallFinish(){
+  const w=wDraft; if(!w||!w.chain.some(c=>c.t==='h')){ showToast('Añade al menos un perfil horizontal.', true); return; }
+  const T=wallTotal(w); if(T>MAX_CM){ showToast('La pared es demasiado larga.', true); return; }
+  const m=wallModel(w); if(!m.sol){ showToast('Esa medida no se puede despiezar con los perfiles de la lista.', true); return; }
+  putRow(T); putRow(T);
+  const pi=POSTES.indexOf(w.h); const pin=posteInputs[pi]; pin.value=String((parseUnits(pin.value).n||0)+2);
+  walls.push({h:w.h,chain:w.chain.slice()});
+  recomputeAll(); renderWalls(); wallClose(); onChange();
+  showToast('✓ Pared añadida: 2 perfiles de '+fmt(T)+' cm y 2 postes de '+fmt(w.h)+' cm');
+}
+function wallRemove(i){
+  const w=walls[i]; if(!w) return; const T=wallTotal(w);
+  let n=0; rows.forEach(r=>{ if(n<2){ const p=parseLen(r.input.value); if(!p.empty&&!p.bad&&r2(p.v)===T){ r.input.value=''; n++; } } });
+  const pin=posteInputs[POSTES.indexOf(w.h)]; const c=Math.max(0,(parseUnits(pin.value).n||0)-2); pin.value=c?String(c):'';
+  walls.splice(i,1); recomputeAll(); renderWalls(); onChange();
+}
+
 // =====================================================================
 //  MODELO COMÚN PARA IMPRESIÓN Y PDF (solo lo rellenado)
 // =====================================================================
@@ -583,9 +727,9 @@ function sheetModel(){
   const horiz = [];
   results.forEach(r=>{ if(r && r.ok) horiz.push({L:r.L, lines:pieceLines(r.counts, r.shorts), approx:r.approx}); });
   const t = totalsModel(), p = postesModel();
-  return {horiz, totals:t, postes:p, anyApprox: horiz.some(h=>h.approx)};
+  return {horiz, totals:t, postes:p, walls:walls.slice(), anyApprox: horiz.some(h=>h.approx)};
 }
-function hasData(){ const m = sheetModel(); return m.horiz.length > 0 || m.postes.total > 0; }
+function hasData(){ const m = sheetModel(); return m.horiz.length > 0 || m.postes.total > 0 || m.walls.length > 0; }
 const FOOT_APPROX = 'Aviso: alguna medida no tiene combinación exacta dentro de la tolerancia. Revisa la pantalla.';
 
 // =====================================================================
@@ -628,6 +772,11 @@ function renderPrintSheet(){
     m.postes.items.forEach(l=>sec.appendChild(lnNode(l)));
     sec.appendChild(el('div','tp','Total: '+m.postes.total+(m.postes.total===1?' poste':' postes')));
     root.appendChild(sec);
+  }
+  if(m.walls.length){
+    root.appendChild(el('div','ps-h','PAREDES'));
+    m.walls.forEach((w,i)=>{ const b=el('div','ps-wall'); b.appendChild(el('div','wt',wallTitle(w,i))); const d=el('div'); d.innerHTML=wallSvg(w); b.appendChild(d); root.appendChild(b); });
+    root.appendChild(el('div','ps-foot','Negro: estructura de la pared. Rojo: perfiles de la lista que cubren la medida.'));
   }
   if(m.anyApprox) root.appendChild(el('div','ps-foot',FOOT_APPROX));
   if(hasQR()){ const f=el('div','ps-qr'); f.innerHTML=qrSvg(fotosLink(),2).svg;
@@ -701,6 +850,19 @@ function buildPdf(){
   y += 13;
   if(m.horiz.length) section('Perfiles horizontales', m.totals.lines, 'Total: '+m.totals.pieces+(m.totals.pieces===1?' perfil':' perfiles'));
   if(m.postes.total > 0) section('Postes', m.postes.items, 'Total: '+m.postes.total+(m.postes.total===1?' poste':' postes'));
+  if(m.walls.length){
+    ensure(14); txt('PAREDES', M, y+5, 14, true); doc.setLineWidth(0.6); doc.line(M, y+7.5, RIGHT, y+7.5); y += 13;
+    m.walls.forEach((w,i)=>{
+      const g=wallGeom(w), k=(RIGHT-M)/g.W, hh=g.H*k+9;
+      ensure(hh); txt(wallTitle(w,i), M, y+4, 10.5, true); y += 7;
+      doc.setLineWidth(Math.max(.25,.3));
+      g.rects.forEach(r=>{ if(r.c===RED) doc.setDrawColor(208,0,0); else doc.setDrawColor(0,0,0); doc.rect(M+r.x*k, y+r.y*k, r.w*k, r.h*k, 'S'); });
+      doc.setDrawColor(0,0,0); doc.setTextColor(0,0,0);
+      g.texts.forEach(t=>{ txt(t.s, M+t.x*k, y+t.y*k, Math.min(9,t.size*k*2.835*0.9), !!t.b, {align:t.a==='middle'?'center':'left'}); });
+      y += g.H*k + 5;
+    });
+    txt('Negro: estructura de la pared. Rojo: perfiles de la lista que cubren la medida.', M, y+2, 8, false); y += 8;
+  }
   if(m.anyApprox){ ensure(8); txt(FOOT_APPROX, M, y+2, 9, false); }
   if(QRH){
     doc.setPage(doc.getNumberOfPages());
@@ -1068,7 +1230,7 @@ async function bootViewer(tok){
   buildTables();
   if(VIEWER){ bootViewer(VIEWER); return; }
   let draft = null; try{ draft = localStorage.getItem(DRAFT_KEY); }catch(e){}
-  if(draft){ applyState(draft); } else { recomputeAll(); renderFotos(); }
+  if(draft){ applyState(draft); } else { recomputeAll(); renderFotos(); renderWalls(); }
   openProjectPicker();
 })();
 </script>
