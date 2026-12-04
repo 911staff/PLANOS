@@ -122,6 +122,7 @@ input:focus,select:focus{border-color:var(--accent);}
 #printSheet{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;--s:1;box-sizing:border-box;padding:12mm 15mm;}
 #printSheet.measure{display:block;position:fixed;left:-10000px;top:0;width:210mm;visibility:hidden;}
 #printSheet .ps-qr{display:flex;gap:6mm;align-items:center;margin-top:auto;padding-top:4mm;border-top:.5mm solid #000;break-inside:avoid;}
+#printSheet .ps-qg{display:flex;gap:4mm;align-items:center;flex:1}
 #printSheet .ps-qr svg{width:26mm;height:26mm;flex:none;}
 #printSheet .ps-qr b{display:block;font-size:11pt;letter-spacing:.05em;margin-bottom:1mm;}
 #printSheet .ps-qr span{font-size:9.5pt;line-height:1.35;}
@@ -152,6 +153,7 @@ input:focus,select:focus{border-color:var(--accent);}
  #printSheet .pbody{flex:none;}
  #printSheet .pbody{column-fill:balance;}
 }
+input.up{text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -176,9 +178,9 @@ input:focus,select:focus{border-color:var(--accent);}
   <span class="status" id="saveStatus">Trabajando sin guardar en la nube.</span>
  </div>
  <div class="panel"><div class="headgrid">
-  <div class="fld"><label>Stand</label><input type="text" id="fStand" autocomplete="off"></div>
+  <div class="fld"><label>Stand</label><input type="text" id="fStand" autocomplete="off" class="up"></div>
   <div class="fld"><label>Pabellón</label><input type="text" id="fPabellon" autocomplete="off"></div>
-  <div class="fld"><label>Calle</label><input type="text" id="fCalle" autocomplete="off"></div>
+  <div class="fld"><label>Calle</label><input type="text" id="fCalle" autocomplete="off" class="up"></div>
  </div></div>
  <div class="tabs" id="tabs"></div>
  <div id="cats"></div>
@@ -259,7 +261,7 @@ function getState(){return {name:$('projName').value,stand:$('fStand').value,pab
 function serialize(){return JSON.stringify(getState());}
 function applyState(str){
   let s={};try{s=JSON.parse(str||'{}')||{};}catch(e){}
-  $('projName').value=s.name||'';$('fStand').value=s.stand||'';$('fPabellon').value=s.pabellon||'';$('fCalle').value=s.calle||'';
+  $('projName').value=s.name||'';$('fStand').value=(s.stand||'').toUpperCase();$('fPabellon').value=s.pabellon||'';$('fCalle').value=(s.calle||'').toUpperCase();
   const raw=(Array.isArray(s.lines)?s.lines:[]).filter(l=>l&&typeof l==='object');
   unknownLines=(Array.isArray(s.unknown)?s.unknown:[]).concat(raw.filter(l=>!ITEM[l.item]));
   lines=raw.filter(l=>ITEM[l.item]).map(l=>{const it=ITEM[l.item];
@@ -416,6 +418,10 @@ function qrSvg(text,quiet){
   return {n,svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>',q};
 }
 const hasQR=()=>!!fotoToken&&fotoN>0;
+const PERF_URL='https://planos.911staff.com/perfiles.html';
+const hasPerfQR=()=>live().some(l=>l.item==='alu_perfil_para_tensar_lona'&&validLine(l));
+function perfLink(){if(!fotoToken){fotoToken=newToken();onChange();if(currentProjectId)setTimeout(()=>saveProject(true),0);}return PERF_URL+'?v='+fotoToken;}
+const hasAnyQR=()=>hasQR()||hasPerfQR();
 function renderFotos(err,msg){
   const box=$('fotosBox');if(!box)return;
   let h='<h2>Fotos del montaje · QR <b>'+fotoN+'/'+FOTOS_MAX+'</b></h2>';
@@ -423,6 +429,7 @@ function renderFotos(err,msg){
   if(hasQR()){const q=qrSvg(fotosLink(),1);h+='<div class="fqr" title="Vista previa del QR">'+q.svg+'</div>';}
   h+='</div>';
   if(fotos.length)h+='<div class="fgrid">'+fotos.map((f,i)=>'<div class="fth"><img loading="lazy" src="'+esc(f.u)+'" alt="" style="cursor:zoom-in" onclick="lbxOpen('+i+')"><button onclick="delFoto(\''+esc(f.n)+'\')">Quitar</button></div>').join('')+'</div>';
+  if(hasPerfQR()){const q=qrSvg(perfLink(),1);h+='<div class="frow" style="margin-top:10px"><div class="ftxt"><b>Perfiles de este stand aquí:</b> como has marcado «Perfil para tensar lona», en la hoja saldrá este QR que abre el documento de Perfiles de este stand (rellénalo en la herramienta Perfiles importando este proyecto).</div><div class="fqr">'+q.svg+'</div></div>';}
   h+='<div class="row" style="margin-top:8px"><label class="smallbtn btn-primary" style="cursor:pointer'+(fotoBusy||fotoN>=FOTOS_MAX?';opacity:.5;pointer-events:none':'')+'">📷 Añadir fotos o PDF<input type="file" accept="image/*,application/pdf,.pdf" multiple style="display:none" onchange="addFotos(this.files);this.value=\'\'"></label>'
     +(hasQR()?'<button class="smallbtn" onclick="copyFotosLink()">🔗 Copiar enlace</button>':'')
     +'<span class="status" style="'+(err?'color:var(--bad)':'')+'">'+esc(err||msg||'')+'</span></div>';
@@ -477,8 +484,11 @@ function renderPrintSheet(){
       if(pend.length){const k=mk('div','keep');pend.forEach(e=>k.appendChild(e));k.appendChild(r);sec.appendChild(k);pend=[];}else sec.appendChild(r);});
     body.appendChild(sec);});
   root.appendChild(body);
-  if(hasQR()){const f=mk('div','ps-qr');const q=qrSvg(fotosLink(),2);f.innerHTML=q.svg;
-    const t=mk('div');t.appendChild(mk('b',null,'FOTOS DEL MONTAJE'));t.appendChild(mk('span',null,'Escanea el código con el móvil para ver las fotos de este stand.'));f.appendChild(t);root.appendChild(f);}
+  if(hasAnyQR()){const f=mk('div','ps-qr');
+    const add=(link,tit,txt)=>{const g=mk('div','ps-qg');g.innerHTML=qrSvg(link,2).svg;const t=mk('div');t.appendChild(mk('b',null,tit));t.appendChild(mk('span',null,txt));g.appendChild(t);f.appendChild(g);};
+    if(hasQR())add(fotosLink(),'FOTOS DEL MONTAJE','Escanea el código con el móvil para ver las fotos de este stand.');
+    if(hasPerfQR())add(perfLink(),'PERFILES DE ESTE STAND AQUÍ','Escanea el código para ver los perfiles a preparar.');
+    root.appendChild(f);}
   fitPrintSheet(root,body);
 }
 // Todo en un único folio: prueba 1 columna a tamaño normal y, si no cabe, reduce y pasa a 2 columnas.
@@ -503,7 +513,7 @@ function doPrint(){
 window.addEventListener('beforeprint',renderPrintSheet);
 function buildPdf(){
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const PW=210,PH=297,ML=15,MT=12,MB=12,RIGHT=PW-ML,GAP=8,QRH=hasQR()?36:0,BOTTOM=PH-MB-QRH;
+  const PW=210,PH=297,ML=15,MT=12,MB=12,RIGHT=PW-ML,GAP=8,QRH=hasAnyQR()?36:0,BOTTOM=PH-MB-QRH;
   const secs=sheetModel(),fields=headFields(),title=sheetTitle(),today=todayStr();
   doc.setTextColor(0,0,0);doc.setDrawColor(0,0,0);
   const txt=(t,x,y,size,bold,o,italic)=>{doc.setFont('helvetica',bold?'bold':(italic?'italic':'normal'));doc.setFontSize(size);doc.text(String(t),x,y,o);};
@@ -583,13 +593,13 @@ function buildPdf(){
   flow(pick[0],pick[1],true);
   if(QRH){
     doc.setPage(doc.getNumberOfPages());
-    const q=qrSvg(fotosLink(),0).q,n=q.getModuleCount(),size=27,cs=size/n,y0=PH-MB-size,x0=ML;
-    doc.setDrawColor(0,0,0);doc.setLineWidth(.4);doc.line(ML,y0-4,RIGHT,y0-4);
-    doc.setFillColor(0,0,0);
-    for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');
-    txt('FOTOS DEL MONTAJE',x0+size+6,y0+10,11,true);
-    txt('Escanea el código con el móvil',x0+size+6,y0+16,9.5,false);
-    txt('para ver las fotos de este stand.',x0+size+6,y0+20.5,9.5,false);
+    const size=27,y0=PH-MB-size;
+    doc.setDrawColor(0,0,0);doc.setLineWidth(.4);doc.line(ML,y0-4,RIGHT,y0-4);doc.setFillColor(0,0,0);
+    const items=[];if(hasQR())items.push([fotosLink(),'FOTOS DEL MONTAJE',['Escanea el código con el móvil','para ver las fotos de este stand.']]);
+    if(hasPerfQR())items.push([perfLink(),'PERFILES DE ESTE STAND AQUÍ',['Escanea el código para ver','los perfiles a preparar.']]);
+    items.forEach((it,k)=>{const q=qrSvg(it[0],0).q,n=q.getModuleCount(),cs=size/n,x0=ML+k*((RIGHT-ML)/2);
+      for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');
+      txt(it[1],x0+size+4,y0+10,items.length>1?8.5:11,true);txt(it[2][0],x0+size+4,y0+16,8.5,false);txt(it[2][1],x0+size+4,y0+20.5,8.5,false);});
   }
   const n=doc.getNumberOfPages();if(n>1)for(let p=1;p<=n;p++){doc.setPage(p);txt(p+'/'+n,RIGHT-6,PH-9,8,false,{align:'right'});}
   return doc;
@@ -626,7 +636,8 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 const isDirty=()=>serialize()!==lastSaved;
 const clock=()=>new Date().toLocaleTimeString('es-ES');
 let draftTimer=null;
-function onChange(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}},500);}
+let _pq=null;
+function onChange(){try{const k=hasPerfQR();if(_pq!==null&&k!==_pq&&!fotoBusy)renderFotos();_pq=k;}catch(e){}clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}},500);}
 function projectNameFallback(){const f=[$('fStand').value,$('fPabellon').value,$('fCalle').value].map(x=>x.trim()).filter(Boolean).join(' ');return $('projName').value.trim()||f||('Material '+new Date().toLocaleString('es-ES'));}
 async function saveProject(silent){
   if(!sb){if(!silent)showToast('Sin conexión con la nube (Supabase no ha cargado).',true);return;}
@@ -700,6 +711,9 @@ function clearAll(){
 setInterval(()=>{if(!isDirty())return;try{localStorage.setItem(DRAFT_KEY,serialize());}catch(e){}if(currentProjectId)saveProject(true);},60000);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveProject(false);}});
 window.addEventListener('beforeunload',e=>{if(currentProjectId&&isDirty()){e.preventDefault();e.returnValue='';}});
+const UPF=['fStand','fCalle'];
+function forceUp(el){const v=el.value,u=v.toUpperCase();if(v!==u){const a=el.selectionStart,b=el.selectionEnd;el.value=u;try{el.setSelectionRange(a,b);}catch(e){}}}
+UPF.forEach(id=>{$(id).addEventListener('input',()=>forceUp($(id)));$(id).addEventListener('change',()=>forceUp($(id)));});
 ['projName','fStand','fPabellon','fCalle'].forEach(id=>$(id).addEventListener('input',onChange));
 $('newProjectNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')createNewProject();});
 (function boot(){
