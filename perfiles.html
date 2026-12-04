@@ -576,7 +576,7 @@ function updateTotals(){
   totalsRef.pz.textContent = t.pieces > 0 ? t.pieces : '';
 }
 const DECOMP = {392.8:[297.7,95.1], 488.1:[297.7,190.3]};   // postes largos que se cogen como suma de medidas ya existentes
-const POST_NAME = {230:'lateral de puerta', 297.7:'poste de 3 m'};
+const POST_NAME = {230:'lateral de puerta', 297.7:'poste de 3 m', 190.3:'parte del poste de 488,1'};
 const pl = len => len===107.7 ? '107' : fmt(len);                  // el de 107,7 se llama 107 (va cortado a 107)
 function postesModel(){
   const items = []; let total = 0, bad = false;
@@ -586,7 +586,7 @@ function postesModel(){
   POSTES_OUT.forEach(len=>{
     if(DECOMP[len]) return;
     const n = (un[len]||0) + (add[len]||0);
-    if(n > 0){ items.push({len:pl(len), n, note: [POST_NAME[len], add[len] ? 'incl. por poste de '+why[len].map(x=>x.split(' de ')[1]).join(' y ') : ''].filter(Boolean).join(' · ')}); total += n; }
+    if(n > 0){ items.push({len:pl(len), n, note: [POST_NAME[len], (add[len] && len!==190.3) ? 'incl. por poste de '+why[len].map(x=>x.split(' de ')[1]).join(' y ') : ''].filter(Boolean).join(' · ')}); total += n; }
   });
   return {items, total, bad};
 }
