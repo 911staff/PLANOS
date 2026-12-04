@@ -348,33 +348,62 @@ async function fotosApi(a,extra){
 async function loadFotos(){
   try{const j=await fotosApi('list');fotos=j.files||[];fotoN=fotos.length;renderFotos();onChange();}catch(e){renderFotos(e.message);}
 }
-function fileToJpegB64(file){
-  return (async()=>{
-    let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}
-    catch(e){bmp=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('No se puede leer la imagen'));i.src=URL.createObjectURL(file);});}
-    const w0=bmp.width||bmp.naturalWidth,h0=bmp.height||bmp.naturalHeight,k=Math.min(1,1600/Math.max(w0,h0));
-    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
-    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
-    let q=.82,blob=null;
-    for(let i=0;i<4;i++){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=1400000)break;q-=.12;}
-    if(!blob||blob.size>1400000)throw new Error('Foto demasiado pesada');
-    return await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=()=>ko(new Error('Lectura'));fr.readAsDataURL(blob);});
-  })();
+async function canvasToB64(c,q0){
+  let q=q0||.82,blob=null;
+  for(let i=0;i<5;i++){blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=1400000)break;q-=.1;}
+  if(!blob||blob.size>1400000)throw new Error('Foto demasiado pesada');
+  return await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=()=>ko(new Error('Lectura'));fr.readAsDataURL(blob);});
 }
+async function fileToJpegB64(file){
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(e){bmp=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('No se puede leer la imagen'));i.src=URL.createObjectURL(file);});}
+  const w0=bmp.width||bmp.naturalWidth,h0=bmp.height||bmp.naturalHeight,k=Math.min(1,1600/Math.max(w0,h0));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  return canvasToB64(c,.82);
+}
+// ---- PDF -> JPG (pdf.js se descarga solo la primera vez que subes un PDF) ----
+const PDFJS_BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfjsReady=null;
+function loadPdfjs(){
+  if(pdfjsReady)return pdfjsReady;
+  pdfjsReady=(async()=>{
+    if(!window.pdfjsLib){await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=PDFJS_BASE+'pdf.min.js';s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar el lector de PDF (¿sin conexión?)'));document.head.appendChild(s);});}
+    const w=await (await fetch(PDFJS_BASE+'pdf.worker.min.js')).text();
+    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}));
+    return pdfjsLib;
+  })();
+  pdfjsReady.catch(()=>{pdfjsReady=null;});
+  return pdfjsReady;
+}
+async function pdfOpen(file){const lib=await loadPdfjs();return lib.getDocument({data:await file.arrayBuffer()}).promise;}
+async function pdfPageB64(pdf,n){
+  const page=await pdf.getPage(n),v1=page.getViewport({scale:1}),k=2000/Math.max(v1.width,v1.height);
+  const vp=page.getViewport({scale:k}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  await page.render({canvasContext:g,viewport:vp}).promise;
+  return canvasToB64(c,.85);
+}
+const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
 let fotoBusy=false;
 async function addFotos(fileList){
-  if(fotoBusy)return;const files=[...fileList].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!files.length)return;
+  if(fotoBusy)return;const files=[...fileList].filter(f=>isPdf(f)||/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));if(!files.length)return;
   fotoBusy=true;if(!fotoToken){fotoToken=newToken();onChange();}
-  let done=0,fail='';
+  let done=0,fail='',cut='';
+  const send=async b64=>{const j=await fotosApi('add',{d:b64});fotos=j.files||[];fotoN=fotos.length;done++;};
   for(const f of files){
     if(fotoN>=FOTOS_MAX){fail='Máximo '+FOTOS_MAX+' fotos por proyecto.';break;}
-    renderFotos(null,'Subiendo '+(done+1)+' de '+files.length+'…');
-    try{const b64=await fileToJpegB64(f);const j=await fotosApi('add',{d:b64});fotos=j.files||[];fotoN=fotos.length;done++;}
-    catch(e){fail=e.message||String(e);break;}
+    try{
+      if(isPdf(f)){
+        renderFotos(null,'Leyendo PDF…');const pdf=await pdfOpen(f);const room=FOTOS_MAX-fotoN,pages=Math.min(pdf.numPages,room);
+        for(let p=1;p<=pages;p++){renderFotos(null,'PDF "'+f.name.slice(0,24)+'": página '+p+' de '+pages+'…');await send(await pdfPageB64(pdf,p));}
+        if(pdf.numPages>pages)cut='Solo se subieron '+pages+' de '+pdf.numPages+' páginas (límite '+FOTOS_MAX+' fotos).';
+      }else{renderFotos(null,'Subiendo '+(done+1)+'…');await send(await fileToJpegB64(f));}
+    }catch(e){fail=e.message||String(e);break;}
   }
-  fotoBusy=false;renderFotos(fail||null);onChange();
+  fotoBusy=false;renderFotos(fail||cut||null);onChange();
   if(done)showToast('✓ '+done+' foto'+(done===1?'':'s')+' subida'+(done===1?'':'s')+'. Guarda el proyecto para conservar el QR.');
-  if(fail)showToast(fail,true);
+  if(fail||cut)showToast(fail||cut,true);
 }
 async function delFoto(n){
   if(!confirm('¿Quitar esta foto? Dejará de verse con el QR.'))return;
@@ -390,11 +419,11 @@ const hasQR=()=>!!fotoToken&&fotoN>0;
 function renderFotos(err,msg){
   const box=$('fotosBox');if(!box)return;
   let h='<h2>Fotos del montaje · QR <b>'+fotoN+'/'+FOTOS_MAX+'</b></h2>';
-  h+='<div class="frow"><div class="ftxt">Sube fotos del stand (plano, accesos, referencias). En la hoja saldrá un <b>código QR</b> abajo a la izquierda: quien lo escanee con el móvil ve las fotos. <b>Solo se accede con el QR o su enlace.</b> Se reducen solas a unos 1600 px para que pesen poco.</div>';
+  h+='<div class="frow"><div class="ftxt">Sube fotos del stand (plano, accesos, referencias) o un PDF: cada página se convierte en una imagen. En la hoja saldrá un <b>código QR</b> abajo a la izquierda: quien lo escanee con el móvil ve las fotos. <b>Solo se accede con el QR o su enlace.</b> Se reducen solas a unos 1600 px para que pesen poco.</div>';
   if(hasQR()){const q=qrSvg(fotosLink(),1);h+='<div class="fqr" title="Vista previa del QR">'+q.svg+'</div>';}
   h+='</div>';
   if(fotos.length)h+='<div class="fgrid">'+fotos.map((f,i)=>'<div class="fth"><img loading="lazy" src="'+esc(f.u)+'" alt="" style="cursor:zoom-in" onclick="lbxOpen('+i+')"><button onclick="delFoto(\''+esc(f.n)+'\')">Quitar</button></div>').join('')+'</div>';
-  h+='<div class="row" style="margin-top:8px"><label class="smallbtn btn-primary" style="cursor:pointer'+(fotoBusy||fotoN>=FOTOS_MAX?';opacity:.5;pointer-events:none':'')+'">📷 Añadir fotos<input type="file" accept="image/*" multiple style="display:none" onchange="addFotos(this.files);this.value=\'\'"></label>'
+  h+='<div class="row" style="margin-top:8px"><label class="smallbtn btn-primary" style="cursor:pointer'+(fotoBusy||fotoN>=FOTOS_MAX?';opacity:.5;pointer-events:none':'')+'">📷 Añadir fotos o PDF<input type="file" accept="image/*,application/pdf,.pdf" multiple style="display:none" onchange="addFotos(this.files);this.value=\'\'"></label>'
     +(hasQR()?'<button class="smallbtn" onclick="copyFotosLink()">🔗 Copiar enlace</button>':'')
     +'<span class="status" style="'+(err?'color:var(--bad)':'')+'">'+esc(err||msg||'')+'</span></div>';
   box.innerHTML=h;
