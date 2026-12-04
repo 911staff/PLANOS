@@ -429,7 +429,7 @@ function perfLink(){if(!fotoToken){fotoToken=newToken();onChange();if(currentPro
 const hasAnyQR=()=>hasQR()||hasPerfQR();
 function renderFotos(err,msg){
   const box=$('fotosBox');if(!box)return;
-  let h='<h2>Fotos del montaje · QR <b>'+fotoN+'/'+FOTOS_MAX+'</b></h2>';
+  let h='<h2>Planos de montaje · QR <b>'+fotoN+'/'+FOTOS_MAX+'</b></h2>';
   h+='<div class="frow"><div class="ftxt">Sube fotos del stand (plano, accesos, referencias) o un PDF: cada página se convierte en una imagen. En la hoja saldrá un <b>código QR</b> abajo a la izquierda: quien lo escanee con el móvil ve las fotos. <b>Solo se accede con el QR o su enlace.</b> Se reducen solas a unos 1600 px para que pesen poco.</div>';
   if(hasQR()){const q=qrSvg(fotosLink(),1);h+='<div class="fqr" title="Vista previa del QR">'+q.svg+'</div>';}
   h+='</div>';
@@ -501,7 +501,7 @@ function renderPrintSheet(){
   root.appendChild(body);
   if(hasAnyQR()){const f=mk('div','ps-qr');
     const add=(link,tit,txt)=>{const g=mk('div','ps-qg');g.innerHTML=qrSvg(link,2).svg;const t=mk('div');t.appendChild(mk('b',null,tit));t.appendChild(mk('span',null,txt));g.appendChild(t);f.appendChild(g);};
-    if(hasQR())add(fotosLink(),'FOTOS DEL MONTAJE','Escanea el código con el móvil para ver las fotos de este stand.');
+    if(hasQR())add(fotosLink(),'PLANOS DE MONTAJE','Escanea el código con el móvil para ver los planos de este stand.');
     if(hasPerfQR())add(perfLink(),'PERFILES DE ESTE STAND AQUÍ','Escanea el código para ver los perfiles a preparar.');
     root.appendChild(f);}
   fitPrintSheet(root,body);
@@ -610,7 +610,7 @@ function buildPdf(){
     doc.setPage(doc.getNumberOfPages());
     const size=27,y0=PH-MB-size;
     doc.setDrawColor(0,0,0);doc.setLineWidth(.4);doc.line(ML,y0-4,RIGHT,y0-4);doc.setFillColor(0,0,0);
-    const items=[];if(hasQR())items.push([fotosLink(),'FOTOS DEL MONTAJE',['Escanea el código con el móvil','para ver las fotos de este stand.']]);
+    const items=[];if(hasQR())items.push([fotosLink(),'PLANOS DE MONTAJE',['Escanea el código con el móvil','para ver los planos de este stand.']]);
     if(hasPerfQR())items.push([perfLink(),'PERFILES DE ESTE STAND AQUÍ',['Escanea el código para ver','los perfiles a preparar.']]);
     items.forEach((it,k)=>{const q=qrSvg(it[0],0).q,n=q.getModuleCount(),cs=size/n,x0=ML+k*((RIGHT-ML)/2);
       for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');

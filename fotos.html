@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Fotos del montaje · 911 STAFF</title>
+<meta name="robots" content="noindex,nofollow"><title>Planos de montaje · 911 STAFF</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#1c1c1e;color:#f2f2f2;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-text-size-adjust:100%}
 header{padding:18px 16px 12px;border-bottom:3px solid #f5c518;display:flex;gap:12px;align-items:center}
@@ -23,7 +23,7 @@ foot{display:block}.f{text-align:center;color:#6c6c70;font-size:11px;padding:20p
 const API='https://dtdcetyultwhjtwtzzcq.supabase.co/functions/v1/material-fotos';
 const P=new URLSearchParams(location.search),T=P.get('t')||'',N=P.get('n')||'';
 const $=id=>document.getElementById(id);let L=[],i=0;
-if(N){$('ttl').textContent=N;document.title=N+' · Fotos';}
+if(N){$('ttl').textContent=N;document.title=N+' · Planos de montaje';}
 function pinGate(ok){
   try{ if(localStorage.getItem('p911')==='1'){ ok(); return; } }catch(e){}
   const o=document.createElement('div'); o.id='pinGate';
