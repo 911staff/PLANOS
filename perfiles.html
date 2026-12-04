@@ -208,7 +208,9 @@ body.viewer .ps-qr svg{width:26mm;height:26mm;flex:none}body.viewer .ps-qr b{dis
 .wpal input{width:110px;background:#fff;border:1px solid #1c1c1e;color:#1c1c1e}
 .wsvg{border:1px solid var(--light-line);border-radius:8px;padding:8px;overflow:auto;background:#fff;margin:10px 0}
 .wsvg svg{display:block;width:100%;height:auto;max-height:200px}
+.ps-walls{break-before:page;page-break-before:always}
 .ps-wall{break-inside:avoid;page-break-inside:avoid;margin-bottom:8mm}
+.ps-wall svg{max-height:112mm}
 .ps-wall svg{width:100%;height:auto;display:block}
 .ps-wall .wt{font-size:11pt;font-weight:700;margin-bottom:2mm}
 body.viewer .ps-wall{margin-bottom:8mm}body.viewer .ps-wall svg{width:100%;height:auto}body.viewer .ps-wall .wt{font-weight:700;margin-bottom:2mm}
@@ -781,28 +783,29 @@ function renderPrintSheet(){
     sec.appendChild(el('div','tp','Total: '+m.postes.total+(m.postes.total===1?' perfil':' perfiles')+' (postes)'));
     root.appendChild(sec);
   }
-  if(m.walls.length){
-    root.appendChild(el('div','ps-h','PAREDES'));
-    m.walls.forEach((w,i)=>{ const b=el('div','ps-wall'); b.appendChild(el('div','wt',wallTitle(w,i))); const d=el('div'); d.innerHTML=wallSvg(w,true); b.appendChild(d); root.appendChild(b); });
-    root.appendChild(el('div','ps-foot','Negro: estructura de la pared. Rojo: perfiles cortados para tensar la tela.'));
-  }
   if(m.anyApprox) root.appendChild(el('div','ps-foot',FOOT_APPROX));
   if(hasQR()||hasMatQR()){ const f=el('div','ps-qr');
     const add=(link,tit,txt)=>{ const g=el('div','ps-qg'); g.innerHTML=qrSvg(link,2).svg; const t=el('div'); t.appendChild(el('b',null,tit)); t.appendChild(el('span',null,txt)); g.appendChild(t); f.appendChild(g); };
     if(hasQR()) add(fotosLink(),'PLANOS DE MONTAJE','Escanea el código con el móvil para ver los planos de este stand.');
     if(hasMatQR()) add(matLink(),'MATERIAL DE ESTE STAND','Escanea el código si pierdes la hoja. Pide el código de 911 Staff.');
     root.appendChild(f); }
-  fitOnePage(root);
+  const p1=el('div','ps-p1'); [...root.childNodes].forEach(k=>p1.appendChild(k)); root.appendChild(p1);
+  fitOnePage(root,p1);
+  if(m.walls.length){   // croquis de paredes: hojas aparte
+    const p2=el('div','ps-walls');
+    p2.appendChild(el('div','ps-h','PAREDES · '+sheetTitle()));
+    m.walls.forEach((w,i)=>{ const b=el('div','ps-wall'); b.appendChild(el('div','wt',wallTitle(w,i))); const d=el('div'); d.innerHTML=wallSvg(w,true); b.appendChild(d); p2.appendChild(b); });
+    p2.appendChild(el('div','ps-foot','Negro: estructura de la pared. Rojo: perfiles cortados para tensar la tela.'));
+    root.appendChild(p2);
+  }
 }
-function fitOnePage(root){
+function fitOnePage(root,wrap){
   if(VIEWER) return;
-  const kids=[...root.childNodes]; const wrap=el('div','ps-fit'); kids.forEach(k=>wrap.appendChild(k)); root.appendChild(wrap);
-  root.style.height=''; root.style.overflow='';
   const probe=document.createElement('div'); probe.style.cssText='position:fixed;left:-10000px;height:255mm;width:1mm'; document.body.appendChild(probe);
   const avail=probe.offsetHeight; probe.remove();
   const was=root.className; root.classList.add('measure');
   const H=wrap.scrollHeight; root.className=was;
-  if(H>avail){ const k=avail/H; wrap.style.transformOrigin='0 0'; wrap.style.transform='scale('+k+')'; wrap.style.width=(100/k)+'%'; root.style.height=Math.floor(avail)+'px'; root.style.overflow='hidden'; }
+  if(H>avail){ const k=avail/H; wrap.style.transformOrigin='0 0'; wrap.style.transform='scale('+k+')'; wrap.style.width=(100/k)+'%'; wrap.style.marginBottom=(avail-H)+'px'; }
 }
 function doPrint(){
   if(!hasData()){ showToast('Rellena alguna longitud o unidades primero.', true); return; }
@@ -817,7 +820,7 @@ window.addEventListener('beforeprint', ()=>{ renderPrintSheet(); });
 function buildPdf(){
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
-  const PW=210, PH=297, M=20, QRH=(hasQR()||hasMatQR())?38:0, BOTTOM=PH-M-4-QRH;
+  const PW=210, PH=297, M=20, QRH=(hasQR()||hasMatQR())?38:0; let BOTTOM=PH-M-4-QRH;
   const m = sheetModel(), fields = headFields(), title = sheetTitle(), today = todayStr();
   const LH=9.4;                    // alto de cada línea
   let y = M;
@@ -872,25 +875,10 @@ function buildPdf(){
   y += 13;
   if(m.horiz.length) section('Perfiles horizontales', m.totals.lines, 'Total: '+m.totals.pieces+(m.totals.pieces===1?' perfil':' perfiles')+' (horizontales)');
   if(m.postes.total > 0) section('Postes', m.postes.items, 'Total: '+m.postes.total+(m.postes.total===1?' perfil':' perfiles')+' (postes)');
-  if(m.walls.length){
-    ensure(14); txt('PAREDES', M, y+5, 14, true); doc.setLineWidth(0.6); doc.line(M, y+7.5, RIGHT, y+7.5); y += 13;
-    const GG=m.walls.map(w=>wallGeom(w)), K0=GG.map(g=>(RIGHT-M)/g.W);
-    const room=BOTTOM-y-m.walls.length*13-16, tot=GG.reduce((a,g,j)=>a+g.H*K0[j],0);
-    const F=Math.max(0.2, Math.min(1, room/tot));      // una sola escala para todas: todo cabe en el folio
-    m.walls.forEach((w,i)=>{
-      const g=GG[i], k=K0[i]*F;
-      const hh=g.H*k+6; ensure(hh); txt(wallTitle(w,i), M, y+4, 10.5, true); y += 7;
-      doc.setLineWidth(Math.max(.25,.3));
-      g.rects.forEach(r=>{ if(r.c===RED) doc.setDrawColor(208,0,0); else doc.setDrawColor(0,0,0); doc.rect(M+r.x*k, y+r.y*k, r.w*k, r.h*k, 'S'); });
-      doc.setDrawColor(0,0,0); doc.setTextColor(0,0,0);
-      g.texts.forEach(t=>{ txt(t.s, M+t.x*k, y+t.y*k, Math.min(9,t.size*k*2.835*0.9), !!t.b, {align:t.a==='middle'?'center':'left'}); });
-      y += g.H*k + 5;
-    });
-    txt('Negro: estructura de la pared. Rojo: perfiles cortados para tensar la tela.', M, y+2, 8, false); y += 8;
-  }
   if(m.anyApprox){ ensure(8); txt(FOOT_APPROX, M, y+2, 9, false); }
+  const listPage = doc.getNumberOfPages();
   if(QRH){
-    doc.setPage(doc.getNumberOfPages());
+    doc.setPage(listPage);
     const size=27, y0=PH-M-size;
     doc.setDrawColor(0,0,0); doc.setLineWidth(.4); doc.line(M,y0-4,RIGHT,y0-4); doc.setFillColor(0,0,0);
     const its=[]; if(hasQR()) its.push([fotosLink(),'PLANOS DE MONTAJE',['Escanea el código con el móvil','para ver los planos de este stand.']]);
@@ -898,6 +886,20 @@ function buildPdf(){
     its.forEach((it,k)=>{ const q=qrSvg(it[0],0).q, qn=q.getModuleCount(), cs=size/qn, x0=M+k*((RIGHT-M)/2);
       for(let r=0;r<qn;r++) for(let c=0;c<qn;c++) if(q.isDark(r,c)) doc.rect(x0+c*cs,y0+r*cs,cs+0.02,cs+0.02,'F');
       txt(it[1],x0+size+4,y0+10,its.length>1?8.5:11,true); txt(it[2][0],x0+size+4,y0+16,8.5,false); txt(it[2][1],x0+size+4,y0+20.5,8.5,false); });
+  }
+  if(m.walls.length){   // croquis de paredes: hojas aparte, a todo el ancho
+    doc.addPage(); RIGHT = header(false); BOTTOM = PH-M-4;
+    txt('PAREDES', M, y+5, 14, true); doc.setLineWidth(0.6); doc.line(M, y+7.5, RIGHT, y+7.5); y += 13;
+    m.walls.forEach((w,i)=>{
+      const g=wallGeom(w); let k=(RIGHT-M)/g.W; const maxH=BOTTOM-M-30; if(g.H*k>maxH) k=maxH/g.H;
+      ensure(g.H*k+10); txt(wallTitle(w,i), M, y+4, 10.5, true); y += 7;
+      doc.setLineWidth(.3);
+      g.rects.forEach(r=>{ if(r.c===RED) doc.setDrawColor(208,0,0); else doc.setDrawColor(0,0,0); doc.rect(M+r.x*k, y+r.y*k, r.w*k, r.h*k, 'S'); });
+      doc.setDrawColor(0,0,0); doc.setTextColor(0,0,0);
+      g.texts.forEach(t=>{ txt(t.s, M+t.x*k, y+t.y*k, Math.min(10,t.size*k*2.835*0.9), !!t.b, {align:t.a==='middle'?'center':'left'}); });
+      y += g.H*k + 8;
+    });
+    ensure(8); txt('Negro: estructura de la pared. Rojo: perfiles cortados para tensar la tela.', M, y+2, 8, false);
   }
   const n = doc.getNumberOfPages();
   if(n>1) for(let p=1;p<=n;p++){ doc.setPage(p); txt(p+'/'+n, RIGHT, PH-10, 8, false, {align:'right'}); }
