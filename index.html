@@ -632,6 +632,7 @@ const pointMaterials = [
     extras:[{label:'Salida a cuadro', factor:1, insertAfterId:'p3'}]},
   {id:'p6', name:'Foco 50W', shape:'foco', color:'#c2410c', isPoste:false, category:'iluminacion', betweenPoints:true},
   {id:'p4', name:'Cuadro', shape:'cuadro', color:'#9aa5ad', isPoste:false, category:'iluminacion', centerCell:true},
+  {id:'p7', name:'Cuadro 20kW', shape:'cuadro', color:'#7c3aed', isPoste:false, category:'iluminacion', centerCell:true},
   {id:'p5', name:'Poste 90cm (valla)', shape:'post90', color:'#555559', isPoste:false, category:'valla'},
 ];
 const lineMaterials = [
@@ -673,7 +674,7 @@ let areaMaterials = [
 let areaColorCounter = 2;
 let allMaterials = [...pointMaterials, ...lineMaterials, ...areaMaterials];
 function rebuildAllMaterials(){ allMaterials = [...pointMaterials, ...lineMaterials, ...areaMaterials]; }
-const displayOrder = ['p1','p2','p5','p3','p6','p4','l1','l2','l3','m1','m2','m3','l4a','l4b','d1','d2','l5s','l5','l6','l7','l8'];
+const displayOrder = ['p1','p2','p5','p3','p6','p4','p7','l1','l2','l3','m1','m2','m3','l4a','l4b','d1','d2','l5s','l5','l6','l7','l8'];
 function matById(id){ return allMaterials.find(m=>m.id===id); }
 
 let selected = { postes:'p1', iluminacion:'p3', mamparas:'l4b', puertas:'d1', cartelas:'l5', tirantas:'l1', moqueta:'a1' };
