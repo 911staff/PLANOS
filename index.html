@@ -654,9 +654,9 @@ const lineMaterials = [
   {id:'l7', name:'Cartela 3m', color:'#00b368', len:3, unitsOnly:true, category:'cartelas'},
   {id:'l8', name:'Cartela 4m', color:'#d6249b', len:4, unitsOnly:true, category:'cartelas'},
   // Valla baja blanca: cada tramo es una cartela de 1-4 m entre postes de 90 cm.
-  // Solo suman la cartela de su medida (sin las tirantas/maineles de las cartelas de stand).
+  // Suman la cartela de su medida; la de 2 m suma además 2 tirantas de 2 m.
   {id:'v1', name:'Valla baja 1m', color:'#ffffff', len:1, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l5', factor:1}]},
-  {id:'v2', name:'Valla baja 2m', color:'#ffffff', len:2, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l6', factor:1}]},
+  {id:'v2', name:'Valla baja 2m', color:'#ffffff', len:2, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l6', factor:1}, {targetId:'l1', factor:2}]},
   {id:'v3', name:'Valla baja 3m', color:'#ffffff', len:3, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l7', factor:1}]},
   {id:'v4', name:'Valla baja 4m', color:'#ffffff', len:4, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l8', factor:1}]},
   // Pie de los extremos: 2 maineles de 50 cm (arriba y abajo) hasta un poste de 90 cm extra.
