@@ -224,6 +224,7 @@
         <button class="modebtn" id="btn_cartelas" onclick="setMode('cartelas')">Cartelas</button>
         <button class="modebtn" id="btn_tirantas" onclick="setMode('tirantas')">Tirantas</button>
         <button class="modebtn" id="btn_moqueta" onclick="setMode('moqueta')">Moqueta</button>
+        <button class="modebtn" id="btn_valla" onclick="setMode('valla')">Valla baja</button>
         <button class="modebtn" id="btn_seleccionar" onclick="setMode('seleccionar')">↕ Seleccionar</button>
         <button class="modebtn" id="btn_pegar" onclick="startPaste()">⧉ Pegar</button>
         <button class="modebtn" id="btn_texto" onclick="setMode('texto')">🔤 Texto</button>
@@ -609,6 +610,7 @@ function createMoquetaColor(){
   renderMatList(); render(); updateHint();
 }
 const categories = [
+  {id:'valla', kind:'valla'},
   {id:'postes', kind:'punto'},
   {id:'iluminacion', kind:'punto'},
   {id:'mamparas', kind:'linea'},
@@ -629,6 +631,7 @@ const pointMaterials = [
   {id:'p3', name:'LED', shape:'led', color:'#e08a00', isPoste:false, category:'iluminacion', betweenPoints:true,
     extras:[{label:'Salida a cuadro', factor:1, insertAfterId:'p3'}]},
   {id:'p4', name:'Cuadro', shape:'cuadro', color:'#9aa5ad', isPoste:false, category:'iluminacion', centerCell:true},
+  {id:'p5', name:'Poste 90cm (valla)', shape:'post90', color:'#555559', isPoste:false, category:'valla'},
 ];
 const lineMaterials = [
   {id:'l1', name:'Tiranta 2m', color:'#1e5fb4', len:2, unitsOnly:true, category:'tirantas', dashed:true},
@@ -648,6 +651,16 @@ const lineMaterials = [
     extras:[{targetId:'l1', factor:2}]},
   {id:'l7', name:'Cartela 3m', color:'#00b368', len:3, unitsOnly:true, category:'cartelas'},
   {id:'l8', name:'Cartela 4m', color:'#d6249b', len:4, unitsOnly:true, category:'cartelas'},
+  // Valla baja blanca: cada tramo es una cartela de 1-4 m entre postes de 90 cm.
+  // Solo suman la cartela de su medida (sin las tirantas/maineles de las cartelas de stand).
+  {id:'v1', name:'Valla baja 1m', color:'#ffffff', len:1, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l5', factor:1}]},
+  {id:'v2', name:'Valla baja 2m', color:'#ffffff', len:2, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l6', factor:1}]},
+  {id:'v3', name:'Valla baja 3m', color:'#ffffff', len:3, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l7', factor:1}]},
+  {id:'v4', name:'Valla baja 4m', color:'#ffffff', len:4, unitsOnly:true, category:'valla', fence:true, extras:[{targetId:'l8', factor:1}]},
+  // Pie de los extremos: 2 maineles de 50 cm (arriba y abajo) hasta un poste de 90 cm extra.
+  {id:'m3', name:'Mainel 50cm', color:'#c9a227', len:0.5, unitsOnly:true, category:'valla'},
+  {id:'m3x', name:'Pie de valla (2 maineles 50cm)', color:'#c9a227', len:0.5, unitsOnly:true, category:'valla', doubleLine:true,
+    extras:[{targetId:'m3', factor:2}]},
   {id:'d1', name:'Puerta derecha', color:'#14b8a6', len:1, unitsOnly:true, category:'puertas',
     renderAs:'door', side:'derecha', extras:[{targetId:'m1', factor:2}]},
   {id:'d2', name:'Puerta izquierda', color:'#f43f5e', len:1, unitsOnly:true, category:'puertas',
@@ -659,7 +672,7 @@ let areaMaterials = [
 let areaColorCounter = 2;
 let allMaterials = [...pointMaterials, ...lineMaterials, ...areaMaterials];
 function rebuildAllMaterials(){ allMaterials = [...pointMaterials, ...lineMaterials, ...areaMaterials]; }
-const displayOrder = ['p1','p2','p3','p4','l1','l2','l3','m1','m2','l4a','l4b','d1','d2','l5s','l5','l6','l7','l8'];
+const displayOrder = ['p1','p2','p5','p3','p4','l1','l2','l3','m1','m2','m3','l4a','l4b','d1','d2','l5s','l5','l6','l7','l8'];
 function matById(id){ return allMaterials.find(m=>m.id===id); }
 
 let selected = { postes:'p1', iluminacion:'p3', mamparas:'l4b', puertas:'d1', cartelas:'l5', tirantas:'l1', moqueta:'a1' };
@@ -777,6 +790,8 @@ function drawPointSymbol(m, x, y, id){
       <rect x="${x-8}" y="${y-5}" width="16" height="10" rx="1" fill="none" stroke="${m.color}" stroke-width="1.6"/>
       <text x="${x}" y="${y+3}" font-size="8" font-weight="700" fill="${m.color}" text-anchor="middle" font-family="monospace">L</text>
     </g>`;
+  } else if(m.shape==='post90'){
+    return `<rect data-id="${id}" x="${x-3.5}" y="${y-3.5}" width="7" height="7" fill="#ffffff" stroke="${m.color}" stroke-width="1.6" style="cursor:pointer"/>`;
   } else if(m.shape==='cuadro'){
     return `<g data-id="${id}" style="cursor:pointer">
       <rect x="${x-5}" y="${y-5}" width="10" height="10" fill="none" stroke="${m.color}" stroke-width="1.6"/>
@@ -815,6 +830,12 @@ function drawElement(el, forPrint){
     return `<rect data-id="${el.id}" x="${el.x1}" y="${el.y1}" width="${el.x2-el.x1}" height="${el.y2-el.y1}" fill="${m.color}" fill-opacity="0.14" stroke="${m.color}" stroke-width="1" stroke-dasharray="4,3" style="cursor:pointer"/>`;
   }
   if(m.renderAs==='door') return drawDoorSymbol(m, el.x1, el.y1, el.x2, el.y2, el.id);
+  if(m.fence){
+    return `<g data-id="${el.id}" style="cursor:pointer">
+      <line x1="${el.x1}" y1="${el.y1}" x2="${el.x2}" y2="${el.y2}" stroke="#555559" stroke-width="5"/>
+      <line x1="${el.x1}" y1="${el.y1}" x2="${el.x2}" y2="${el.y2}" stroke="#ffffff" stroke-width="2.6"/>
+    </g>`;
+  }
   if(m.doubleLine){
     const ddx = el.x2-el.x1, ddy = el.y2-el.y1;
     const L = Math.hypot(ddx,ddy) || 1;
@@ -903,6 +924,7 @@ function iconFor(m){
   if(m.shape==='dot') return '•';
   if(m.shape==='led') return `<span class="sqicon" style="border-color:${m.color};color:${m.color};width:18px;">L</span>`;
   if(m.shape==='cuadro') return `<span class="sqicon" style="border-color:${m.color};color:${m.color};">C</span>`;
+  if(m.shape==='post90') return `<span class="sqicon" style="border-color:${m.color};background:#fff;width:9px;height:9px;"></span>`;
   return '';
 }
 
@@ -923,6 +945,7 @@ function renderMatList(){
   list.innerHTML = '';
   if(mode==='stand'){ renderStandPanel(list, label); return; }
   if(mode==='pegar'){ renderPastePanel(list, label); return; }
+  if(mode==='valla'){ renderVallaPanel(list, label); return; }
   if(mode==='borrar'){
     label.textContent = 'Borrar';
     list.innerHTML = '<span style="color:var(--muted);font-size:11.5px;">Haz clic sobre un símbolo o línea del plano para eliminarlo.</span>';
@@ -1125,6 +1148,9 @@ function applyMoquetaTotal(){
 }
 
 function baseHintForMode(){
+  if(mode==='valla') return lineStart
+    ? 'Clic en el siguiente punto para seguir la valla (se encadena). Esc o doble clic para terminar el tramo.'
+    : 'Clic en el punto de inicio de la valla. Cada clic añade un tramo; los postes de unión se comparten y en cada extremo se pone un pie (1 poste + 2 maineles de 50 cm).';
   if(mode==='stand') return 'Mueve el ratón por el plano y haz clic para colocar el stand (la esquina de arriba a la izquierda va al cruce más cercano). Las paredes, postes y maineles que coincidan con otro stand no se duplican: la medianera pasa a 2C. R = girar.';
   if(mode==='pegar') return 'Clic en el plano para pegar lo copiado (puedes pegar varias veces seguidas). R = girar, Esc = terminar. Lo que coincida con lo ya dibujado no se duplica.';
   if(mode==='mamparas' && selected.mamparas==='toggleWall') return 'Clic sobre una mampara ya dibujada para cambiarla de 1C a 2C o al revés.';
@@ -1174,7 +1200,7 @@ function setMode(newMode){
   selDrag = null;
   rubberRect = null;
   if(newMode!=='seleccionar') clearSelection();
-  const allBtnIds = ['btn_stand','btn_postes','btn_iluminacion','btn_mamparas','btn_puertas','btn_cartelas','btn_tirantas','btn_moqueta','btn_seleccionar','btn_pegar','btn_texto','btn_pared','btn_borrar'];
+  const allBtnIds = ['btn_stand','btn_postes','btn_iluminacion','btn_mamparas','btn_puertas','btn_cartelas','btn_tirantas','btn_moqueta','btn_valla','btn_seleccionar','btn_pegar','btn_texto','btn_pared','btn_borrar'];
   allBtnIds.forEach(id=>document.getElementById(id).classList.remove('active'));
   document.getElementById('btn_'+newMode).classList.add('active');
   renderMatList();
@@ -1399,6 +1425,19 @@ svg.addEventListener('mousemove', (e)=>{
     return;
   }
   const kind = categoryKind(mode);
+  if(mode==='valla' && lineStart){
+    const {x:rawX, y:rawY} = getLogicalCoords(e);
+    const end = vallaEndpoint(lineStart, rawX, rawY);
+    const preview = document.getElementById('previewLine');
+    if(preview){
+      preview.setAttribute('x1', lineStart.x); preview.setAttribute('y1', lineStart.y);
+      preview.setAttribute('x2', end.x); preview.setAttribute('y2', end.y);
+      preview.setAttribute('stroke', '#ffffff');
+      preview.setAttribute('stroke-dasharray', '6,4');
+      preview.setAttribute('visibility', 'visible');
+    }
+    return;
+  }
   if(kind==='punto' && lineStart){
     const mat = matById(selected[mode]);
     if(!mat || !(mat.betweenPoints || mat.fillLine)) return;
@@ -1499,6 +1538,8 @@ svg.addEventListener('click', (e)=>{
     toggleWallAt(rawX, rawY);
     return;
   }
+
+  if(mode==='valla'){ vallaClick(rawX, rawY); return; }
 
   if(kind==='punto'){
     const mat = matById(selected[mode]);
@@ -1740,6 +1781,10 @@ function renderLegend(){
         swatchHtml = swatchFor(m);
       }
       html += rowHtml(swatchHtml, m.name, qtyLabel, false, packNote(PACKS[id], qty));
+    }
+    if(id==='p5'){
+      const metros = ['v1','v2','v3','v4'].reduce((s,v)=>s + (drawnCounts[v]||0)*matById(v).len, 0);
+      if(metros>0) html += rowHtml('', 'Valla baja blanca', metros + ' m', true);
     }
     Object.keys(virtualBuckets).forEach(label=>{
       const b = virtualBuckets[label];
@@ -2297,6 +2342,97 @@ function renderPastePanel(list, label){
 // Logo de 911 Staff: pequeño, arriba a la derecha de cada folio impreso y del PDF descargado.
 const LOGO_911 = 'data:image/png;base64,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';
 (function(){ const img = document.createElement('img'); img.className = 'printLogo'; img.src = LOGO_911; img.alt = '911 Staff'; document.body.appendChild(img); })();
+
+// =====================================================================
+// VALLA BAJA BLANCA
+// =====================================================================
+// Se dibuja a clics encadenados. Cada tramo se parte en cartelas de 1-4 m (las más grandes
+// posibles). En cada punto va un poste de 90 cm; si el punto ya tiene poste (continuación,
+// esquina o cierre) se reutiliza. Cada extremo libre lleva un pie: 1 poste de 90 cm más,
+// a 50 cm en perpendicular, unido con 2 maineles de 50 cm. Si luego se continúa desde un
+// extremo, su pie se quita. Pies y postes son elementos normales: se pueden mover o borrar.
+const VALLA_BY_LEN = {1:'v1', 2:'v2', 3:'v3', 4:'v4'};
+function vallaPieces(n){
+  if(STAND_CARTELAS[n]) return STAND_CARTELAS[n].slice();
+  if(n===1) return [1];
+  const out = [];
+  while(n > 8){ out.push(4); n -= 4; }
+  return out.concat(STAND_CARTELAS[n] || [n]);
+}
+function vallaEndpoint(start, rawX, rawY){
+  const dx = rawX - start.x, dy = rawY - start.y;
+  let x = start.x, y = start.y;
+  if(Math.abs(dx) >= Math.abs(dy)) x = snap(rawX); else y = snap(rawY);
+  return { x: Math.min(COLS*UNIT, Math.max(0, x)), y: Math.min(ROWS*UNIT, Math.max(0, y)) };
+}
+function ptKey(x,y){ return Math.round(x)+','+Math.round(y); }
+function post90At(x,y){ return elements.find(e=>e.type==='punto' && e.matId==='p5' && samePt(e.x,x) && samePt(e.y,y)); }
+function newId(){ return 'e'+(elIdCounter++); }
+
+function addFoot(x, y, nx, ny){
+  const fx = x + nx*UNIT*0.5, fy = y + ny*UNIT*0.5, key = ptKey(x,y);
+  elements.push({id:newId(), type:'linea', matId:'m3x', x1:x, y1:y, x2:fx, y2:fy, vallaFoot:key});
+  elements.push({id:newId(), type:'punto', matId:'p5', x:fx, y:fy, vallaFoot:key});
+}
+function removeFoot(x, y){
+  const key = ptKey(x,y);
+  const before = elements.length;
+  elements = elements.filter(e=>e.vallaFoot!==key);
+  return before - elements.length;
+}
+// Un punto de la valla: si ya hay poste, se comparte y se quita su pie (deja de ser extremo).
+function vallaJoint(x, y, nx, ny, isEnd){
+  if(post90At(x,y)){ removeFoot(x,y); return; }
+  elements.push({id:newId(), type:'punto', matId:'p5', x, y});
+  if(isEnd) addFoot(x, y, nx, ny);
+}
+
+function addVallaSegment(a, b){
+  const L = Math.round(Math.hypot(b.x-a.x, b.y-a.y)/UNIT);
+  if(L < 1) return false;
+  const ux = (b.x-a.x)/(L*UNIT), uy = (b.y-a.y)/(L*UNIT);
+  const nx = -uy, ny = ux;   // pies siempre al mismo lado del recorrido
+  snapshotUndo();
+  vallaJoint(a.x, a.y, nx, ny, true);
+  let pos = 0;
+  vallaPieces(L).forEach((len, i, arr)=>{
+    const sx = a.x+ux*pos*UNIT, sy = a.y+uy*pos*UNIT;
+    pos += len;
+    const ex = a.x+ux*pos*UNIT, ey = a.y+uy*pos*UNIT;
+    elements.push({id:newId(), type:'linea', matId:VALLA_BY_LEN[len], x1:sx, y1:sy, x2:ex, y2:ey});
+    vallaJoint(ex, ey, nx, ny, i===arr.length-1);
+  });
+  return true;
+}
+
+function vallaClick(rawX, rawY){
+  if(!lineStart){
+    lineStart = { x: Math.min(COLS*UNIT, Math.max(0, snap(rawX))), y: Math.min(ROWS*UNIT, Math.max(0, snap(rawY))) };
+    render(); updateHint();
+    return;
+  }
+  const end = vallaEndpoint(lineStart, rawX, rawY);
+  if(samePt(end.x, lineStart.x) && samePt(end.y, lineStart.y)){
+    lineStart = null; render(); updateHint();   // clic en el mismo punto = terminar
+    return;
+  }
+  addVallaSegment(lineStart, end);
+  lineStart = end;   // se encadena el siguiente tramo
+  render(); renderLegend(); updateHint();
+}
+svg.addEventListener('dblclick', ()=>{ if(mode==='valla' && lineStart){ lineStart = null; render(); updateHint(); } });
+
+function renderVallaPanel(list, label){
+  label.textContent = 'Valla baja blanca';
+  const row = document.createElement('div'); row.className = 'standrow';
+  const info = document.createElement('span');
+  info.style.cssText = 'color:var(--muted);font-size:11.5px;max-width:640px;';
+  info.textContent = 'Cartelas de 1, 2, 3 o 4 m entre postes de 90 cm. Los tramos largos se parten en las cartelas más grandes posibles (5 = 3+2, 6 = 3+3…). Los pies de los extremos se añaden solos y se pueden mover o borrar como cualquier elemento.';
+  const endBtn = document.createElement('button'); endBtn.className = 'smallbtn'; endBtn.textContent = 'Terminar tramo (Esc)';
+  endBtn.onclick = ()=>{ lineStart = null; render(); updateHint(); };
+  row.appendChild(info); row.appendChild(endBtn);
+  list.appendChild(row);
+}
 
 applyZoomStyle();
 renderMatList();
